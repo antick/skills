@@ -96,6 +96,12 @@ URL-encode environment names (they can contain spaces and unusual dashes).
 For organizations, also read `orgs/{o}/actions/permissions`,
 `orgs/{o}/actions/permissions/workflow` and org runner groups.
 
+Also record Actions event and workflow execution policies where readable. Since
+2 December 2026, GitHub blocks `pull_request_target` by default on public repos
+unless an applicable event policy allows it; note which repos explicitly allow
+it and whether each policy is in evaluate or enforce mode. A policy that cannot
+be read is a coverage gap.
+
 Build a secret map per repo: names defined (repo, environment, org), names each
 workflow references (`secrets\.([A-Za-z0-9_]+)`), names defined but unused, and
 names referenced but undefined.
@@ -110,7 +116,8 @@ actionlint -no-color raw/$R/wf/*.yml   # pass files directly; outside a git chec
 ```
 
 - `GH_TOKEN` enables zizmor's online audits (impostor commits, known
-  vulnerable actions, stale refs).
+  vulnerable actions, stale refs). Without a token those audits are silently
+  skipped and the offline run still passes; record that as a coverage gap.
 - `--persona=auditor` shows everything; you calibrate severity yourself.
 - Use a zizmor release with lockfile support (v1.32.0 or newer) when a
   lockfile is present.
@@ -126,7 +133,8 @@ actionlint -no-color raw/$R/wf/*.yml   # pass files directly; outside a git chec
 ```bash
 rg -n 'pull_request_target|workflow_run|issue_comment|github-script' raw/*/wf
 rg -n '\$\{\{ *(github\.event\.(issue|pull_request|comment|review|head_commit|commits)|github\.head_ref|inputs\.)' raw/*/wf
-rg -n 'curl|wget|\| *(ba)?sh|npx --yes|@latest' raw/*/wf raw/*/actions
+rg -n 'curl|wget|\| *(ba)?sh|npx --yes|@latest|version: *latest' raw/*/wf raw/*/actions
+rg -n 'GITHUB_ENV|GITHUB_PATH|allow-unsafe-pr-checkout|cache-mode|docker://|git (fetch|checkout).*(head|pull)' raw/*/wf raw/*/actions
 rg -n 'uses: [^.][^@]*@(v?[0-9.]+|main|master)\s*$' raw/*/wf raw/*/actions
 ```
 
@@ -137,11 +145,18 @@ For each third-party action, check upstream health:
 
 1. **Pwn request.** `pull_request_target` or `workflow_run` that checks out,
    installs, builds or runs PR code, or consumes PR artifacts. Good: none, or
-   metadata-only jobs that never check out the PR head.
+   metadata-only jobs that never check out the PR head. Recent
+   `actions/checkout` refuses common fork-PR checkouts in these events; treat
+   `allow-unsafe-pr-checkout: true`, old checkout pins, and manual
+   `git fetch` of the PR head as bypasses of that guard, not as safe.
 2. **Script injection.** `${{ github.event.* }}` (titles, bodies, branch
    names, comments, commit messages), `github.head_ref` or `inputs.*` inside
-   `run:` or `github-script`. Good: values passed through `env:` and quoted
-   (`"$TITLE"`). Static matrix values are not injection.
+   `run:` or `github-script` (in `script:` it is JavaScript injection). Good:
+   values passed through `env:` and quoted (`"$TITLE"`), or read from
+   `context.payload` in `github-script`. Static matrix values are not
+   injection. Also trace untrusted values written to `$GITHUB_ENV` or
+   `$GITHUB_PATH`: they control later steps (`LD_PRELOAD`, `BASH_ENV`, a
+   shadowing binary on `PATH`).
 3. **Permissions.** Top-level `permissions:` on every workflow, default
    `contents: read`, writes granted per job only where used (`contents: write`
    to publish, `id-token: write` only for OIDC, `pages`/`attestations` only
@@ -154,8 +169,12 @@ For each third-party action, check upstream health:
    repository identities, CI verification, and update-bot maintenance. External
    reusable-workflow calls still need full SHA pins; their action dependencies
    use the source repository's lockfile. Inspect local `./` action dependencies
-   separately; they are outside lockfile coverage. Container images need digest
-   pins. No archived or abandoned actions. `persist-credentials: false` on
+   separately; they are outside lockfile coverage. A SHA pin does not freeze
+   what the action pulls in at run time: inspect composite actions' nested
+   `uses:`, Docker actions' `FROM` lines, and `docker://` step images.
+   Container images need digest pins. Dependabot security alerts do not cover
+   SHA-pinned actions, so pinned repos need another way to learn of advisories.
+   No archived or abandoned actions. `persist-credentials: false` on
    checkout unless a later step pushes with that token.
    Follow current [GitHub lockfile guidance](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles).
    If setup or maintenance is requested later, `github-actions-lock` handles
@@ -166,7 +185,10 @@ For each third-party action, check upstream health:
    signing secrets in environments, not at repo level; OIDC instead of
    long-lived cloud keys where the provider supports it (AWS, GCP, Azure, npm
    trusted publishing, PyPI). Where a provider has no OIDC (for example
-   Vercel deploy tokens), the token is scoped, expiring and per repo.
+   Vercel deploy tokens), the token is scoped, expiring and per repo. Publish
+   from a separate job that takes the build as an artifact and runs no project
+   code: `id-token: write` applies to the whole job, so any build step beside
+   it can mint the publishing token, even with trusted publishing.
 6. **Deploy triggers.** Know who can start production: `release`, tag push,
    push to main, `workflow_dispatch`. Remember `workflow_dispatch` runs the
    workflow file from the ref the dispatcher picks, so in-file ref guards can
@@ -178,9 +200,18 @@ For each third-party action, check upstream health:
    caches written by less-trusted jobs (`cache:`, `package-manager-cache`,
    setup-bun's cache, `actions/cache`). PR caches cannot reach the default
    branch, so rate this low unless untrusted code runs on the default branch.
-   Artifacts consumed across `workflow_run` are verified for origin.
-8. **Self-hosted runners.** None on public repos. If present, ephemeral and
-   not reachable from fork PRs.
+   Where supported, release jobs set `cache-mode: none` and untrusted jobs
+   `read`; an explicit `write` or `write-only` on a low-trust trigger
+   (`pull_request_target`, `issue_comment`, `workflow_run`) overrides GitHub's
+   read-only default and is a finding. Artifacts consumed across `workflow_run`
+   are downloaded by the triggering run ID (not by name), verified for origin,
+   extracted with path-traversal protection, and never executed.
+8. **Self-hosted runners.** None on public repos. If present, single-job
+   ephemeral or just-in-time runners (teardown scripts are not a substitute),
+   in runner groups that keep public repos off runners private repos use,
+   without secrets or cloud metadata access on the host, and not reachable
+   from fork PRs. First-time-contributor approval gates only the first run, so
+   it is not a boundary; one merged typo fix clears it.
 9. **Repo token defaults.** Default workflow permission `read`; "Allow GitHub
    Actions to create and approve pull requests" off.
 10. **Branch protection and CODEOWNERS.** Default branch protected (block
@@ -189,7 +220,10 @@ For each third-party action, check upstream health:
     release tags; CODEOWNERS covering `.github/`.
 11. **Dangerous inputs and downloads.** No `curl | bash`, no unpinned tool
     installs (`@latest`), downloads verified by checksum or signature,
-    container and service images pinned by digest.
+    container and service images pinned by digest. Actions that download a
+    CLI at run time often default to the latest release (for example a
+    `version` input); a SHA pin covers only the wrapper, so check that the
+    version is set and the action's own verification is not bypassed.
 12. **Other.** Dependabot auto-merge workflows (must check
     `github.actor` and update type), OIDC trust policies scoped to repo and
     ref or environment, fork PR approval set to "all external contributors" on
@@ -199,7 +233,10 @@ For each third-party action, check upstream health:
     entry or equivalent Renovate setup to keep pins fresh. Check allowed-action
     lists against locked SHAs rather than assuming tag entries still match.
     Dependabot maintains existing lockfile entries but does not onboard new
-    workflows. Dead secrets removed.
+    workflows. Update cooldowns (Dependabot `cooldown`, Renovate
+    `minimumReleaseAge`) delay fresh action releases. Release jobs restrict
+    network egress where a runner egress control is available (hardening).
+    Dead secrets removed.
 
 ## Step 6: Rate severity
 

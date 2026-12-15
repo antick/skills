@@ -202,8 +202,10 @@ For each third-party action, check upstream health:
    branch, so rate this low unless untrusted code runs on the default branch.
    Where supported, release jobs set `cache-mode: none` and untrusted jobs
    `read`; an explicit `write` or `write-only` on a low-trust trigger
-   (`pull_request_target`, `issue_comment`, `workflow_run`) overrides GitHub's
-   read-only default and is a finding. Artifacts consumed across `workflow_run`
+   (`pull_request_target`, `issue_comment`, or a `workflow_run` chain started
+   by a fork PR) overrides GitHub's read-only default and is a finding. Judge
+   a `workflow_run` by the event that started its chain: one that follows a
+   trusted `push` keeps read-write caching. Artifacts consumed across `workflow_run`
    are downloaded by the triggering run ID (not by name), verified for origin,
    extracted with path-traversal protection, and never executed.
 8. **Self-hosted runners.** None on public repos. If present, single-job

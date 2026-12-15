@@ -32,12 +32,17 @@ rotate tokens, delete caches/evidence, or test stolen credentials without approv
   approval controls supported by the installed manager. Start restrictive in an
   isolated test install, inventory legitimate native/build requirements, then
   allow only justified execution. Do not globally disable scripts and assume the
-  app still works, or approve every package to make installation pass.
+  app still works, or approve every package to make installation pass. With
+  scripts disabled, `npm rebuild` can succeed while running nothing; re-enable
+  scripts only for named, reviewed packages.
 - Keep install/build jobs away from deploy/signing/publish secrets. Grant writes
   only to the release job and pin third-party actions/tools appropriately.
 - For dependency changes, check registry publication dates and official migration
   notes. Use exact direct versions at least 48 hours old, preserving intentional
   peer/workspace ranges. Document skipped newer releases and necessary overrides.
+  Where the installed manager and update bot support release-age cooldowns,
+  configure them; frozen CI installs do not resolve, so the cooldown must apply
+  where versions are chosen (local config and the update bot).
 - Review package contents for secrets and unintended files. Inspect lifecycle
   hooks before even a pack dry run; packaging can execute code.
 

@@ -19,7 +19,7 @@
   "interface": {
     "displayName": "Antick Skills",
     "shortDescription": "Simple code and clear communication",
-    "longDescription": "Practical skills for building, reviewing, debugging, and maintaining software. Covers a 20-check codebase hardening audit, application penetration testing, security, GitHub Actions lockfiles, dependencies, testing, releases, documentation, Vercel setup, workstation upkeep, and clear communication.",
+    "longDescription": "Practical skills for building, reviewing, debugging, and maintaining software. Covers a 20-check codebase hardening audit, application penetration testing, security, GitHub Actions lockfiles, dependencies, testing, releases, documentation, Vercel setup, workstation upkeep, Linux server audits, and clear communication.",
     "developerName": "Pankaj",
     "category": "Developer Tools",
     "capabilities": [
@@ -43,6 +43,7 @@
       "Vercel Web Analytics setup",
       "Development space reclamation",
       "System storage audits and scoped snapshot comparisons",
+      "Linux server audits and approved hardening fixes",
       "Omarchy window layouts",
       "AI tool setup and updates",
       "Test Suite Hardening",
@@ -89,6 +90,7 @@
       "Use $setup-vercel-analytics to add Web Analytics to this app, verify the integration, and remind me to enable it in the Vercel dashboard.",
       "Report dev-space cleanup candidates and protected resources in chat with reclaim-dev-space, then wait for my confirmation.",
       "Use $system-storage-audit to audit local system storage, or only the folder I specify, compare with the previous matching run, and report cleanup choices without deleting anything.",
+      "Use $server-audit to audit this Linux server read-only, report what needs fixing with evidence, and wait for my approval before changing anything.",
       "Save my Omarchy window layout with the save-omarchy-window-layout skill.",
       "Update existing AI tools and report missing tools as skipped with the ai-tools-update skill.",
       "Use $test-suite-hardening. Harden this test suite against flakes, weak assertions, and missing critical behavior coverage.",

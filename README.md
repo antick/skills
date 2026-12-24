@@ -1,6 +1,6 @@
 # Antick Skills
 
-49 skills for AI coding agents: building, debugging, code review and pull
+50 skills for AI coding agents: building, debugging, code review and pull
 requests, refactoring, dependency upgrades, security, database and performance
 audits, tests and CI, releases, documentation, workstation upkeep, and clear writing.
 
@@ -101,6 +101,7 @@ install globally, so you get dozens of errors.
 | [setup-vercel-analytics](skills/setup-vercel-analytics/SKILL.md) | Set up Vercel Web Analytics, verify integration, and remind about dashboard activation |
 | [reclaim-dev-space](skills/reclaim-dev-space/SKILL.md) | Report disk used by worktrees, Docker, test databases, and agent leftovers; delete only what you confirm |
 | [system-storage-audit](skills/system-storage-audit/SKILL.md) | Audit system storage or a chosen folder and compare private snapshots |
+| [server-audit](skills/server-audit/SKILL.md) | Audit a Linux server or VPS and fix approved findings without locking you out |
 | [ai-tools-update](skills/ai-tools-update/SKILL.md) | Update installed AI tools and runtimes; install missing ones only when you ask |
 | [save-omarchy-window-layout](skills/save-omarchy-window-layout/SKILL.md) | Save Omarchy/Hyprland window layout for restoring at login |
 | [concise](skills/concise/SKILL.md) | Short answers that keep the important parts |
@@ -136,6 +137,9 @@ A few behave differently from the rest:
   changes data.
 - **`app-pentest`** actively tests the current app and reproduces vulnerabilities
   on the established test target. Application fixes and PRs are separate requests.
+- **`server-audit`** reports first and changes the server only when you ask for
+  fixes. Changes that could cut off your access or stop a service need your
+  approval, and access changes get an automatic rollback.
 
 ## Use a skill
 
@@ -157,6 +161,7 @@ $electron-app Build an Electron app with native desktop behavior.
 $reclaim-dev-space Find what's eating my disk.
 $code-debug Find out why login fails after a password reset.
 $app-pentest Penetration-test this app and report reproducible vulnerabilities.
+$server-audit Audit this VPS and tell me what needs fixing.
 $build-review-loop Build issues 12 and 14, self-review each PR, and fix until clean.
 $antick
 $antick free up disk space taken by worktrees and node_modules

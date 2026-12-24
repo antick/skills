@@ -1,0 +1,207 @@
+#!/bin/sh
+# Collect read-only security and health evidence from a Linux server.
+#
+# Usage: collect.sh [section ...]      (default: every section)
+# Remote: ssh HOST 'sudo -n sh -s' < collect.sh
+#         ssh HOST 'sudo -n sh -s -- ssh ports' < collect.sh
+#
+# Sections: system ssh accounts firewall ports containers updates bans logins
+#           services resources files kernel jobs certs
+#
+# Prints evidence, not verdicts. Writes no files, changes no settings, and
+# contacts no external service. Secret values are never printed, only paths,
+# names, and counts. Without root, root-only checks are marked "not checked".
+
+ALL="system ssh accounts firewall ports containers updates bans logins services resources files kernel jobs certs"
+MAX_LINES=80
+LIMIT=40
+
+PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin"
+LC_ALL=C
+SYSTEMD_PAGER=
+export PATH LC_ALL SYSTEMD_PAGER
+
+# run LABEL SHELL_COMMAND: print bounded output and any failure status.
+# Stdin is closed so that commands cannot consume a script piped to "sh -s".
+run() {
+  printf '\n-- %s\n' "$1"
+  output=$(timeout "$LIMIT" sh -c "$2" </dev/null 2>&1)
+  status=$?
+  if [ -n "$output" ]; then
+    total=$(printf '%s\n' "$output" | wc -l)
+    printf '%s\n' "$output" | head -n "$MAX_LINES"
+    [ "$total" -le "$MAX_LINES" ] || echo "[truncated: $((total - MAX_LINES)) more lines]"
+  else
+    echo "[no output]"
+  fi
+  case $status in
+    0) ;;
+    124|143) echo "[incomplete: timed out after ${LIMIT}s]" ;;
+    *) echo "[exit $status]" ;;
+  esac
+}
+
+# need TOOL LABEL COMMAND: run only when TOOL exists.
+need() {
+  if command -v "$1" >/dev/null 2>&1; then run "$2" "$3"
+  else printf '\n-- %s\n[not installed: %s]\n' "$2" "$1"; fi
+}
+
+# root TOOL LABEL COMMAND: like need, but requires root.
+root() {
+  if [ "$(id -u)" -eq 0 ]; then need "$@"
+  else printf '\n-- %s\n[not checked: needs root]\n' "$2"; fi
+}
+
+section_system() {
+  run "os" "grep -E '^(PRETTY_NAME|ID|VERSION_ID)=' /etc/os-release"
+  run "kernel and uptime" "uname -sr; uptime"
+  need systemd-detect-virt "virtualization" "systemd-detect-virt"
+  need timedatectl "clock" "timedatectl show -p Timezone -p NTPSynchronized"
+}
+
+section_ssh() {
+  root sshd "effective sshd settings" "sshd -T | grep -Ei '^(port|listenaddress|permitrootlogin|passwordauthentication|kbdinteractiveauthentication|pubkeyauthentication|authenticationmethods|permitemptypasswords|maxauthtries|allowusers|allowgroups|denyusers|denygroups|x11forwarding|allowtcpforwarding|authorizedkeysfile|usepam) '"
+  root grep "Include and Match lines (Match overrides are not in the settings above)" "grep -rnEi '^[[:space:]]*(include|match)[[:space:]]' /etc/ssh/sshd_config /etc/ssh/sshd_config.d"
+  need systemctl "socket activation" "systemctl is-active ssh.socket sshd.socket; systemctl show ssh.socket -p Listen"
+  root awk "authorized key counts" 'awk -F: '\''$7 !~ /(nologin|false|sync|halt|shutdown)$/ {print $1 ":" $6}'\'' /etc/passwd | while IFS=: read -r user home; do
+    for file in "$home/.ssh/authorized_keys" "$home/.ssh/authorized_keys2"; do
+      [ -f "$file" ] && echo "$user keys=$(grep -cvE "^[[:space:]]*(#|$)" "$file") mode=$(stat -c %a "$file") owner=$(stat -c %U "$file") $file"
+    done
+  done; true'
+}
+
+section_accounts() {
+  run "accounts with uid 0" "awk -F: '\$3 == 0 {print \$1}' /etc/passwd"
+  run "accounts with a login shell" "awk -F: '\$7 !~ /(nologin|false|sync|halt|shutdown)\$/ {print \$1, \"uid=\" \$3, \$7}' /etc/passwd"
+  root awk "accounts with an empty password" "awk -F: '\$2 == \"\" {print \$1}' /etc/shadow"
+  root awk "accounts with a usable password" "awk -F: '\$2 ~ /^[\$]/ {print \$1}' /etc/shadow"
+  run "administrative groups" "grep -E '^(sudo|wheel|admin|docker|lxd|incus|libvirt):' /etc/group"
+  root grep "passwordless sudo rules" "grep -rnE '^[^#]*NOPASSWD' /etc/sudoers /etc/sudoers.d"
+}
+
+section_firewall() {
+  root ufw "ufw" "ufw status verbose"
+  root firewall-cmd "firewalld" "firewall-cmd --state && firewall-cmd --list-all-zones | grep -vE '^[[:space:]]*(icmp|source-ports|protocols|forward)'"
+  root nft "nftables chains and policies" "nft list ruleset | grep -E '^[[:space:]]*(table|chain|type)|dport|policy|drop|reject'"
+  root iptables "iptables IPv4 filter (ufw internal chains omitted)" "iptables -S | grep -vE '^-[AN] ufw6?-(before|after|reject|track|logging|skip|not)'"
+  root ip6tables "iptables IPv6 filter (ufw internal chains omitted)" "ip6tables -S | grep -vE '^-[AN] ufw6?-(before|after|reject|track|logging|skip|not)'"
+}
+
+section_ports() {
+  need ss "listening sockets (compare the local address: loopback is not exposed)" "ss -Htulpn"
+  need ip "addresses" "ip -br addr"
+}
+
+section_containers() {
+  for engine in docker podman; do
+    need "$engine" "$engine containers" "$engine ps --format '{{.Names}} | {{.Image}} | {{.Status}} | {{.Ports}}'"
+    if command -v "$engine" >/dev/null 2>&1; then
+      run "$engine privileges" "$engine ps -q | xargs -r $engine inspect --format '{{.Name}} privileged={{.HostConfig.Privileged}} network={{.HostConfig.NetworkMode}} user={{.Config.User}} restart={{.HostConfig.RestartPolicy.Name}} mounts={{range .Mounts}}{{.Source}} {{end}}'"
+    fi
+  done
+  run "docker socket permissions" "ls -l /var/run/docker.sock"
+}
+
+section_updates() {
+  if command -v apt-get >/dev/null 2>&1; then
+    run "package list age (old lists hide pending updates)" "stat -c '%y %n' /var/lib/apt/periodic/update-success-stamp /var/lib/apt/lists"
+    run "pending apt upgrades" "apt-get -s -o Debug::NoLocking=1 dist-upgrade | grep '^Inst' || true"
+    run "pending security upgrades (count)" "apt-get -s -o Debug::NoLocking=1 dist-upgrade | grep '^Inst' | grep -ci security || true"
+    run "held packages" "apt-mark showhold"
+    run "automatic upgrade settings" "apt-config dump | grep -E '^(APT::Periodic|Unattended-Upgrade::(Automatic-Reboot|Allowed-Origins|Origins-Pattern))'"
+    run "automatic upgrade package and timer" "dpkg-query -W -f '\${Package} \${Status}\n' unattended-upgrades; systemctl is-enabled apt-daily.timer apt-daily-upgrade.timer"
+    run "reboot required" "cat /var/run/reboot-required /var/run/reboot-required.pkgs 2>/dev/null || echo 'no reboot flag'"
+  elif command -v dnf >/dev/null 2>&1; then
+    run "pending updates from cached metadata (exit 100 means updates exist)" "dnf -q -C check-update"
+    run "pending security advisories from cached metadata" "dnf -q -C updateinfo list --security"
+    run "automatic upgrade timers" "systemctl list-timers --all 'dnf*'"
+    need needs-restarting "reboot required (exit 1 means yes)" "needs-restarting -r"
+  elif command -v apk >/dev/null 2>&1; then
+    run "pending updates from cached index" "apk --no-network version -l '<'"
+  else
+    printf '\n-- updates\n[not checked: unsupported package manager]\n'
+  fi
+  run "newest installed kernels" "ls -1t /lib/modules | head -5"
+}
+
+section_bans() {
+  root fail2ban-client "fail2ban jails" "fail2ban-client status"
+  root fail2ban-client "fail2ban sshd jail" "fail2ban-client status sshd | grep -v 'Banned IP list'"
+  root fail2ban-client "fail2ban sshd ban ports and action (compare with the sshd port)" "fail2ban-client -d 2>/dev/null | grep -F \"'sshd'\" | grep -oE \"'(port|actname)', '[^']*'\" | sort -u"
+  need systemctl "ban services" "systemctl is-active fail2ban crowdsec crowdsec-firewall-bouncer sshguard"
+}
+
+section_logins() {
+  root journalctl "failed ssh attempts, last 24h (count)" "journalctl -q --since -24h -t sshd -t sshd-session | grep -cE 'Failed (password|publickey)|Invalid user' || true"
+  root journalctl "accepted ssh logins, last 7d (count, method, user, source)" "journalctl -q --since -7d -t sshd -t sshd-session | sed -nE 's/.*Accepted ([^ ]+) for ([^ ]+) from ([^ ]+).*/\1 \2 \3/p' | sort | uniq -c | sort -rn"
+  need who "current sessions" "who"
+}
+
+section_services() {
+  need systemctl "failed units" "systemctl --failed --no-legend --plain"
+  need systemctl "running services" "systemctl list-units --type=service --state=running --no-legend --plain | awk '{print \$1}'"
+}
+
+section_resources() {
+  run "disk space" "df -hP -x tmpfs -x devtmpfs -x overlay -x squashfs 2>/dev/null || df -hP"
+  run "inodes" "df -iP -x tmpfs -x devtmpfs -x overlay -x squashfs 2>/dev/null || df -iP"
+  need free "memory and swap (judge by available, not used)" "free -m"
+  run "load and cores" "cat /proc/loadavg; nproc"
+  root journalctl "out-of-memory kills, last 7d" "journalctl -q -k --since -7d | grep -iE 'out of memory|oom-kill' | tail -5"
+}
+
+section_files() {
+  run "sensitive file modes" "stat -c '%a %U:%G %n' /etc/passwd /etc/shadow /etc/sudoers /etc/ssh/ssh_host_*_key"
+  root find "setuid or setgid files not owned by a package" 'find / -xdev \( -path /proc -o -path /sys -o -path /var/lib/docker -o -path /var/lib/containerd -o -path /var/lib/containers -o -path /snap \) -prune -o -type f \( -perm -4000 -o -perm -2000 \) -print | while read -r file; do
+    if command -v dpkg >/dev/null 2>&1; then dpkg -S "$file" >/dev/null 2>&1 || dpkg -S "${file#/usr}" >/dev/null 2>&1 || ls -l "$file"
+    elif command -v rpm >/dev/null 2>&1; then rpm -qf "$file" >/dev/null 2>&1 || ls -l "$file"
+    else ls -l "$file"; fi
+  done; true'
+  root find "world-writable system and service files" "find /etc /usr/local /opt /srv /var/www /root -xdev -type f -perm -0002 2>/dev/null; true"
+  root find "secret-like files readable by every user (paths only)" "find /home /opt /srv /var/www -xdev -maxdepth 6 -type f \\( -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name '*.key' -o -name 'id_rsa' -o -name 'id_ed25519' \\) -perm -0004 -not -path '*/node_modules/*' 2>/dev/null; true"
+}
+
+section_kernel() {
+  need sysctl "network and kernel settings" "sysctl net.ipv4.tcp_syncookies net.ipv4.ip_forward net.ipv4.conf.all.accept_redirects net.ipv4.conf.all.accept_source_route net.ipv4.conf.all.rp_filter kernel.randomize_va_space kernel.kptr_restrict fs.protected_symlinks fs.protected_hardlinks"
+  need aa-status "AppArmor" "aa-status --enabled && echo enabled"
+  need getenforce "SELinux" "getenforce"
+}
+
+section_jobs() {
+  need systemctl "timers" "systemctl list-timers --all --no-legend --no-pager"
+  run "cron files (names only; entries can hold secrets)" "ls -l /etc/crontab /etc/cron.d /etc/cron.daily /etc/cron.weekly /var/spool/cron /var/spool/cron/crontabs 2>/dev/null; true"
+  need journalctl "log disk usage" "journalctl --disk-usage; ls -d /var/log/journal"
+}
+
+section_certs() {
+  root openssl "Let's Encrypt certificate expiry" 'found=0; for cert in /etc/letsencrypt/live/*/cert.pem; do
+    [ -f "$cert" ] || continue; found=1; echo "$cert $(openssl x509 -enddate -noout -in "$cert")"
+  done; [ "$found" -eq 1 ] || echo "none found; other certificate stores are not inspected"'
+}
+
+main() {
+  if [ "$(uname -s)" != Linux ]; then
+    echo "collect.sh: supports Linux only" >&2
+    exit 1
+  fi
+  if ! command -v timeout >/dev/null 2>&1; then
+    echo "collect.sh: requires the timeout command" >&2
+    exit 1
+  fi
+  [ "$#" -gt 0 ] || set -- $ALL
+  for name in "$@"; do
+    case " $ALL " in
+      *" $name "*) ;;
+      *) echo "collect.sh: unknown section '$name'; choose from: $ALL" >&2; exit 2 ;;
+    esac
+  done
+  echo "collected=$(date -u +%Y-%m-%dT%H:%M:%SZ) host=$(uname -n) uid=$(id -u)"
+  for name in "$@"; do
+    printf '\n== %s\n' "$name"
+    "section_$name"
+  done
+  printf '\n== end\n'
+}
+
+main "$@"

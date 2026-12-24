@@ -1,0 +1,101 @@
+# Check guide
+
+How to judge the output of `scripts/collect.sh`. Each section says what counts as
+a finding and what commonly causes a wrong one.
+
+## system and updates
+
+- **Finding:** pending security updates, an operating system past its support
+  date, automatic security updates missing or disabled, or a pending reboot for a
+  kernel or core library fix. Check the support date against the vendor's page.
+- Old package lists make a server look up to date. Check the list age first. A
+  refresh with `apt-get update` changes only package metadata, but it is still a
+  write; during a read-only audit, report the age instead.
+- An installed `unattended-upgrades` package is not enough. The periodic settings
+  must be `"1"` and the timer enabled.
+- Held packages can block security fixes. Ask why they are held.
+
+## ssh
+
+- Judge the effective settings from `sshd -T`, not single lines in files. The
+  first value read wins, and drop-in files usually load before the main file.
+- `Match` blocks can override those settings for some users or addresses. Check
+  a case with `sshd -T -C user=NAME,host=HOST,addr=ADDRESS`.
+- **Finding:** `passwordauthentication yes` on a reachable port, or
+  `kbdinteractiveauthentication yes` when it still allows a plain password.
+- **Finding:** `permitrootlogin yes` with password logins enabled. The value
+  `prohibit-password` or `without-password` allows root by key only; that is
+  Low, or acceptable when root by key is the only administrative access.
+- Port 22 is not a finding. Another port reduces log noise, not risk.
+- On systems with an active `ssh.socket`, the socket controls the listening port.
+- Keys nobody recognizes, or key files writable by other users, are findings.
+
+## accounts
+
+- **Finding:** a second account with uid 0, an empty password, or an unknown
+  account with a login shell.
+- Members of `docker`, `lxd`, `incus`, and `libvirt` can become root. Treat them
+  as administrators.
+- `NOPASSWD: ALL` is common for cloud and deployment users. Rate it by who can
+  use that account. A narrow rule for one command is usually fine, unless the
+  command can run a shell or write any file.
+
+## firewall and ports
+
+- Read the two sections together. A port is exposed when a service listens on a
+  non-loopback address **and** no firewall blocks it.
+- `127.0.0.1` and `[::1]` are local only. `0.0.0.0`, `*`, and `[::]` mean every
+  interface. Check IPv6 separately; it is often left open.
+- An installed firewall is not an active one. Look for a default `deny` or
+  `drop` on incoming traffic. An `ACCEPT` policy with no rules filters nothing.
+- A provider firewall may filter traffic before it reaches the server. When its
+  state is unknown, say so and lower the certainty, not the evidence.
+- **Critical when reachable without strong authentication:** databases, Redis,
+  Memcached, Elasticsearch, the Docker API on 2375, and admin panels.
+
+## containers
+
+- Docker publishes ports with its own firewall rules, so `ufw` does not block
+  them. `0.0.0.0:5432->5432` is exposed even when `ufw` denies incoming traffic.
+- **Finding:** `privileged=true`, a mounted `docker.sock`, or a host path such as
+  `/` or `/etc` mounted in a container that handles outside input.
+- An empty `user=` means the image default, often root. That is Low by itself.
+
+## bans and logins
+
+- Failed logins are normal on any public server. They matter when password login
+  is enabled, or when a success follows many failures from the same address.
+- Review accepted logins. Any `password` method, unknown address, or unexpected
+  user deserves a question.
+- With key-only SSH, missing fail2ban is Low. With password login, it is High.
+- A ban works only if it covers the real SSH port. Compare the jail's `port` with
+  the `sshd` port. The name `ssh` means 22. An `allports` action covers every port.
+- A jail that reads a missing or empty log file bans nobody, even when active.
+
+## services and resources
+
+- Report failed units with their cause from `journalctl -u UNIT`.
+- Report a service only when it is unneeded and exposed, or broken.
+- **Disk or inodes:** Medium from about 80%, High from about 90%. Check growth.
+- **Memory:** use `available`, not `used`; Linux uses free memory for caches.
+  Low available memory, heavy swap use, or out-of-memory kills are findings.
+- **Load:** compare with the core count. One reading is a snapshot, not a trend.
+
+## files
+
+- An unowned setuid file in a normal program folder may come from a manual
+  install. An unowned setuid shell, or one in `/tmp` or a home folder, is a
+  sign of compromise.
+- World-writable files in `/etc` or in a path that root runs are High.
+- Certificates and public keys can be readable by everyone. Confirm that a
+  `.pem` file is a private key by its header line only.
+
+## kernel, jobs, and certs
+
+- Kernel settings are Low unless they enable a specific attack here.
+- `ip_forward = 1` is required by Docker and VPNs.
+- Investigate timers or cron files that nobody recognizes. Do not print their
+  contents without removing secrets.
+- A certificate with under 21 days left suggests that renewal is failing.
+- Look for a backup job. If none is visible, ask whether backups run elsewhere
+  and when a restore was last tested.

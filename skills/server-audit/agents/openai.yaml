@@ -1,0 +1,4 @@
+interface:
+  display_name: "Server Audit"
+  short_description: "Audit a Linux server and fix approved findings"
+  default_prompt: "Use $server-audit to audit this Linux server read-only, report what needs fixing with evidence, and wait for my approval before changing anything."

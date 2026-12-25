@@ -185,6 +185,12 @@ section_containers() {
   run "docker socket permissions" "ls -l /var/run/docker.sock"
 }
 
+# list_age NAME FOLDER...: print the dates of saved package lists called NAME.
+list_age() {
+  pattern=$1; shift
+  need find "package list age (old lists hide pending updates)" "lists=\$(find $* -name '$pattern' -exec stat -c '%y %n' {} + 2>/dev/null | sort); echo \"\${lists:-[not checked: no saved package lists]}\""
+}
+
 section_updates() {
   manager=$(package_manager)
   if [ "$manager" = apt ]; then
@@ -198,6 +204,7 @@ section_updates() {
   elif [ "$manager" = dnf ] || [ "$manager" = yum ]; then
     security=--security
     [ "$manager" = dnf ] || security=security
+    list_age repomd.xml "$ROOT/var/cache/dnf" "$ROOT/var/cache/libdnf5" "$ROOT/var/cache/yum"
     run "pending updates from cached metadata (exit 100 means updates exist)" "$manager -q -C check-update"
     run "pending security advisories from cached metadata" "$manager -q -C updateinfo list $security"
     need systemctl "automatic upgrade timers and services" "systemctl list-timers --all 'dnf*'; systemctl is-enabled yum-cron"
@@ -218,6 +225,7 @@ section_updates() {
     run "package list age (old lists hide pending updates)" "stat -c '%y %n' /var/lib/pacman/sync/*.db"
     run "pending updates from cached lists (exit 1 without output means none)" "pacman -Qu"
   elif [ "$manager" = apk ]; then
+    list_age 'APKINDEX*' "$ROOT/var/cache/apk/" "$ROOT/etc/apk/cache/"
     run "pending updates from cached index" "apk --no-network version -l '<'"
   else
     printf '\n-- updates\n[not checked: unsupported package manager]\n'

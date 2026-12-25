@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -213,6 +213,24 @@ test("a missing reboot flag is not proof, and an outdated running kernel is visi
   assert.match(flagged, /\*\*\* System restart required/);
   assert.doesNotMatch(flagged, /no reboot flag/);
 });
+
+for (const { manager, list, stubs } of [
+  { manager: "apk", list: "var/cache/apk/APKINDEX.1234.tar.gz", stubs: { apk: "exit 0" } },
+  { manager: "dnf", list: "var/cache/dnf/baseos-1/repodata/repomd.xml", stubs: { dnf: "exit 0" } },
+]) {
+  const hidden = manager === "dnf" && ["apk", "zypper"].some((name) => spawnSync("which", [name]).status === 0);
+  test(`${manager} update check shows the age of saved package lists`, {
+    skip: linux.skip || (hidden && "another package manager takes priority on this system"),
+  }, (context) => {
+    const server = fakeServer(context, stubs);
+    assert.match(server.run("updates"), /\[not checked: no saved package lists\]/);
+    const file = server.write(list, "");
+    utimesSync(file, new Date("2025-01-15T12:00:00Z"), new Date("2025-01-15T12:00:00Z"));
+    const output = server.run("updates");
+    assert.match(output, new RegExp(`-- package list age .*\\n2025-01-15 .*${path.basename(list)}`));
+    assert.doesNotMatch(output, /no saved package lists/);
+  });
+}
 
 test("openSUSE update check never queries a repository without cached metadata", linux, (context) => {
   const server = fakeServer(context, {

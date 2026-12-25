@@ -128,6 +128,26 @@ test("sudo rules without a sudoers file are not reported as clean", linux, (cont
   assert.match(fakeServer(context, {}).run("accounts"), /\[not checked: no sudoers file found\]/);
 });
 
+test("administrative groups include users by main group", linux, (context) => {
+  const server = fakeServer(context, {});
+  server.write("etc/passwd", "eve:x:1000:27::/home/eve:/bin/bash\nbob:x:1001:1001::/home/bob:/bin/bash\n");
+  server.write("etc/group", "sudo:x:27:\ndocker:x:999:bob\nbob:x:1001:\n");
+  const output = server.run("accounts");
+  assert.match(output, /^sudo gid=27 members= primary=eve$/m);
+  assert.match(output, /^docker gid=999 members=bob primary=$/m);
+});
+
+test("container check requests every setting that weakens isolation", linux, (context) => {
+  const server = fakeServer(context, {
+    docker: 'case "$1 $2" in "ps -q") echo abc123 ;; inspect*) printf "%s\\n" "$@" ;; esac',
+  });
+  const request = server.run("containers").split("-- docker privileges\n")[1].split("\n\n")[0];
+  assert.match(request, /^abc123$/m);
+  for (const setting of ["Privileged", "CapAdd", "PidMode", "IpcMode", "NetworkMode", "SecurityOpt", "Devices"]) {
+    assert.ok(request.includes(`.HostConfig.${setting}`), setting);
+  }
+});
+
 test("setuid check covers separate mounts and ignores packaged programs", linux, (context) => {
   const server = fakeServer(context, {
     apk: 'case "$3" in */sudo) exit 0 ;; *) exit 1 ;; esac',

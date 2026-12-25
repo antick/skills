@@ -43,6 +43,9 @@ a finding and what commonly causes a wrong one.
 
 - **Finding:** a second account with uid 0, an empty password, or an unknown
   account with a login shell.
+- Users whose main group is an administrative group are also members.
+- A `sudo` rule can name any other group with `%GROUP`. Find its members with
+  `getent group GROUP`, and check `/etc/passwd` for users with that group number.
 - Members of `docker`, `lxd`, `incus`, and `libvirt` can become root. Treat them
   as administrators.
 - A user can have `sudo` access through a direct rule, without an administrative
@@ -73,6 +76,10 @@ a finding and what commonly causes a wrong one.
   them. `0.0.0.0:5432->5432` is exposed even when `ufw` denies incoming traffic.
 - **Finding:** `privileged=true`, a mounted `docker.sock`, or a host path such as
   `/` or `/etc` mounted in a container that handles outside input.
+- **Finding:** `cap_add` with `ALL`, `SYS_ADMIN`, `SYS_PTRACE`, `SYS_MODULE`, or
+  `NET_ADMIN` without a clear need; `pid=host`; `unconfined` in `security`; or a
+  mapped disk or memory device. These can give a container near-full control of
+  the server, even when `privileged=false`. Names can start with `CAP_`.
 - An empty `user=` means the image default, often root. That is Low by itself.
 
 ## bans and logins

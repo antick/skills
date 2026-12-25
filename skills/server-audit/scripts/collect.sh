@@ -145,12 +145,18 @@ SUDO_RULES='
   [ -f "$main" ] || main="$ROOT/usr/etc/sudoers"
   if [ -f "$main" ]; then show "$main" 0; else echo "[not checked: no sudoers file found]"; fi'
 
+# /etc/group does not list users who have the group as their main group in passwd.
+ADMIN_GROUPS='awk -F: "
+  FNR == NR { primary[\$4] = primary[\$4] \" \" \$1; next }
+  \$1 ~ /^(sudo|wheel|admin|docker|lxd|incus|libvirt)\$/ { print \$1 \" gid=\" \$3 \" members=\" \$4 \" primary=\" substr(primary[\$3], 2) }
+" "$ROOT/etc/passwd" "$ROOT/etc/group"'
+
 section_accounts() {
   run "accounts with uid 0" "awk -F: '\$3 == 0 {print \$1}' /etc/passwd"
   run "accounts with a login shell" "awk -F: '\$7 !~ /(nologin|false|sync|halt|shutdown)\$/ {print \$1, \"uid=\" \$3, \$7}' /etc/passwd"
   root awk "accounts with an empty password" "awk -F: '\$2 == \"\" {print \$1}' /etc/shadow"
   root awk "accounts with a usable password" "awk -F: '\$2 ~ /^[\$]/ {print \$1}' /etc/shadow"
-  run "administrative groups" "grep -E '^(sudo|wheel|admin|docker|lxd|incus|libvirt):' /etc/group"
+  run "administrative groups (primary: users whose main group it is)" "$ADMIN_GROUPS"
   root grep "sudo rules (NOPASSWD and !authenticate need no password)" "$SUDO_RULES"
 }
 
@@ -173,7 +179,7 @@ section_containers() {
   for engine in docker podman; do
     need "$engine" "$engine containers" "$engine ps --format '{{.Names}} | {{.Image}} | {{.Status}} | {{.Ports}}'"
     if command -v "$engine" >/dev/null 2>&1; then
-      run "$engine privileges" "$engine ps -q | xargs -r $engine inspect --format '{{.Name}} privileged={{.HostConfig.Privileged}} network={{.HostConfig.NetworkMode}} user={{.Config.User}} restart={{.HostConfig.RestartPolicy.Name}} mounts={{range .Mounts}}{{.Source}} {{end}}'"
+      run "$engine privileges" "$engine ps -q | xargs -r $engine inspect --format '{{.Name}} privileged={{.HostConfig.Privileged}} network={{.HostConfig.NetworkMode}} pid={{.HostConfig.PidMode}} ipc={{.HostConfig.IpcMode}} cap_add={{.HostConfig.CapAdd}} security={{range .HostConfig.SecurityOpt}}{{printf \"%.60s\" .}} {{end}} devices={{range .HostConfig.Devices}}{{.PathOnHost}} {{end}} user={{.Config.User}} restart={{.HostConfig.RestartPolicy.Name}} mounts={{range .Mounts}}{{.Source}} {{end}}'"
     fi
   done
   run "docker socket permissions" "ls -l /var/run/docker.sock"

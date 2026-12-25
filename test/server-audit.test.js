@@ -250,6 +250,19 @@ test("login check falls back to log files and never reports a missing source as 
   assert.ok(server.run("logins").includes(`oldest entry: ${timestamp}\n`));
 });
 
+test("out-of-memory check names its source and never reports a missing log as clean", linux, (context) => {
+  const kill = "Out of memory: Killed process 42 (postgres)";
+  const check = (journalctl, dmesg) => fakeServer(context, { journalctl, dmesg }).run("resources")
+    .split("-- out-of-memory kills\n")[1].split("\n\n")[0];
+
+  assert.equal(check("exit 0", "exit 1"), "[not checked: no kernel log found]");
+  assert.match(check("exit 0", `echo "[1.0] ${kill}"`), /^source: dmesg; current boot only.*\n.*Killed process 42/);
+
+  const journal = (message) => `case "$*" in *-k*) ;; *_TRANSPORT=kernel*) echo "2026-12-20T05:00:00+00:00 host kernel: ${message}" ;; esac`;
+  assert.match(check(journal(kill), "exit 1"), /oldest kernel entry: 2026-12-20T05:00:00\+00:00\n.*Killed process 42/);
+  assert.match(check(journal("Linux version 6.1"), "exit 1"), /\nnone found in this source$/);
+});
+
 test("nftables output keeps rules that accept all traffic", linux, (context) => {
   const server = fakeServer(context, {
     nft: 'printf "chain input {\\n policy drop;\\n ip saddr 0.0.0.0/0 accept\\n}\\n"',

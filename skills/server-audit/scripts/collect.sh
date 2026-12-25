@@ -265,12 +265,26 @@ section_services() {
   need systemctl "running services" "systemctl list-units --type=service --state=running --no-legend --plain | awk '{print \$1}'"
 }
 
+# "journalctl -k" covers only the current boot, so match kernel messages instead.
+OOM_KILLS='
+  find_kills() { grep -iE "out of memory|oom-kill" | tail -n 5 | grep . || echo "none found in this source"; }
+  oldest=$(journalctl -q -o short-iso _TRANSPORT=kernel 2>/dev/null | head -n 1 | cut -d " " -f 1)
+  if [ -n "$oldest" ]; then
+    echo "source: journal, last 7d; oldest kernel entry: $oldest"
+    journalctl -q --since -7d _TRANSPORT=kernel | find_kills
+  elif [ -n "$(dmesg 2>/dev/null | head -n 1)" ]; then
+    echo "source: dmesg; current boot only, and old entries can be overwritten"
+    dmesg | find_kills
+  else
+    echo "[not checked: no kernel log found]"
+  fi'
+
 section_resources() {
   run "disk space" "df -hP -x tmpfs -x devtmpfs -x overlay -x squashfs 2>/dev/null || df -hP"
   run "inodes" "df -iP -x tmpfs -x devtmpfs -x overlay -x squashfs 2>/dev/null || df -iP"
   need free "memory and swap (judge by available, not used)" "free -m"
   run "load and cores" "cat /proc/loadavg; nproc"
-  root journalctl "out-of-memory kills, last 7d" "journalctl -q -k --since -7d | grep -iE 'out of memory|oom-kill' | tail -5"
+  root grep "out-of-memory kills" "$OOM_KILLS"
 }
 
 # Sort mounted folders into SEARCHED (local filesystems) and SKIPPED (other

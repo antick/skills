@@ -101,7 +101,8 @@ a finding and what commonly causes a wrong one.
 - Report a service only when it is unneeded and exposed, or broken.
 - **Disk or inodes:** Medium from about 80%, High from about 90%. Check growth.
 - **Memory:** use `available`, not `used`; Linux uses free memory for caches.
-  Low available memory, heavy swap use, or out-of-memory kills are findings.
+  Low available memory, heavy swap use, or out-of-memory kills are findings. For
+  kills, check the source and its oldest entry; earlier kills are unknown.
 - **Load:** compare with the core count. One reading is a snapshot, not a trend.
 
 ## files

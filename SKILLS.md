@@ -1,6 +1,6 @@
 # Antick Skills
 
-49 skills. Canonical behavior lives in `skills/<name>/SKILL.md`.
+50 skills. Canonical behavior lives in `skills/<name>/SKILL.md`.
 
 | Skill | What it does |
 | --- | --- |
@@ -41,6 +41,7 @@
 | `soc2-readiness` | Assess SOC 2 readiness and report evidence-backed gaps in chat |
 | `reclaim-dev-space` | Report reclaimable dev resources in chat, protect important data, and clean confirmed items |
 | `system-storage-audit` | Audit system storage or a chosen folder and compare private snapshots |
+| `server-audit` | Audit a Linux server or VPS and fix approved findings without locking you out |
 | `save-omarchy-window-layout` | Save Omarchy workspaces, tiled window sizes, and login restoration layout |
 | `ai-tools-update` | Update existing AI tools by default, report missing tools as skipped, and install only on explicit request with confirmation |
 | `test-suite-hardening` | Fix flaky tests, strengthen coverage, and prove changes with real regressions |
@@ -64,6 +65,7 @@ the combinations below describe complementary workflows, not required dependenci
 | Implementation plan verification | [plan-review](skills/plan-review/SKILL.md), with evidence checks, whole-plan rechecks, readiness, and explicit stopping rules |
 | Vercel Web Analytics setup | [setup-vercel-analytics](skills/setup-vercel-analytics/SKILL.md), with framework detection, integration checks, and a dashboard activation reminder |
 | System storage and folder-scoped repeat audits | [system-storage-audit](skills/system-storage-audit/SKILL.md), with private snapshots and automatic comparison; cleanup remains separately confirmed |
+| Linux server and VPS audit and hardening | [server-audit](skills/server-audit/SKILL.md), with a read-only evidence collector, approved fixes, automatic rollback for lockout risks, and rechecks |
 | HTML explainers and architecture maps | [deep-wiki-html](skills/deep-wiki-html/SKILL.md), with offline navigation, source citations, document explainers, incremental refresh, and optional architecture JSON |
 | Complex refactors | [code-refactor](skills/code-refactor/SKILL.md), including its architecture migration guide |
 | Architecture cleanup | [code-audit](skills/code-audit/SKILL.md) for findings; [code-refactor](skills/code-refactor/SKILL.md) for implementation |

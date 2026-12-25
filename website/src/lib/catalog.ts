@@ -13,6 +13,14 @@ const details = {
     steps: ["Select system storage or one named folder and scan metadata", "Save a private snapshot and compare the same scope", "Explain protected data, coverage gaps, and cleanup choices"],
     mode: "Metadata audit with private history; no cleanup",
   },
+  "server-audit": {
+    category: "Know where your server stands",
+    heading: "Find the weak spots.\nKeep your way in.",
+    description: "Audit a Linux server or VPS with a bundled read-only script that covers SSH, accounts, firewall, exposed ports, containers, updates, and health. Fix the findings you approve, with automatic rollback for changes that could lock you out.",
+    prompt: "$server-audit Audit this Linux server read-only, report what needs fixing with evidence, and wait for my approval before changing anything.",
+    steps: ["Collect read-only evidence on the server or over SSH", "Report ranked findings, exposure, and unchecked areas", "Apply approved fixes with rollback and recheck each one"],
+    mode: "Read-only audit; fixes when approved",
+  },
   "reclaim-dev-space": {
     category: "Room for the next build",
     heading: "See what can go.\nKeep what matters.",

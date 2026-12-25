@@ -71,6 +71,7 @@ is listed.
 | --- | --- |
 | `reclaim-dev-space` | Report reclaimable dev resources in chat, protect important data, and clean confirmed items |
 | `system-storage-audit` | Audit system storage or a chosen folder and compare private snapshots |
+| `server-audit` | Audit a Linux server or VPS and fix approved findings without locking you out |
 | `ai-tools-update` | Update existing AI tools by default, report missing tools as skipped, and install only on explicit request with confirmation |
 | `save-omarchy-window-layout` | Save Omarchy workspaces, tiled window sizes, and login restoration layout |
 | `use-chrome` | Reuse one connection to your main Chrome in background tabs |

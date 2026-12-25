@@ -1,4 +1,4 @@
-import { ArrowUpRight, Database, Code2, ShieldCheck, ScanLine, Scissors, MessageCircle, AlignLeft, RefreshCw, HardDrive, PanelsTopLeft, GitBranch, GitMerge, GitPullRequest, Bug, Globe, FileText, Gauge, Package, List, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Database, Code2, ShieldCheck, ScanLine, Scissors, MessageCircle, AlignLeft, RefreshCw, HardDrive, Server, PanelsTopLeft, GitBranch, GitMerge, GitPullRequest, Bug, Globe, FileText, Gauge, Package, List, type LucideIcon } from "lucide-react";
 import type { Skill } from "./catalog";
 
 export const skillIcons = {
@@ -25,6 +25,7 @@ export const skillIcons = {
   "private-desktop-release": ShieldCheck,
   "reclaim-dev-space": HardDrive,
   "system-storage-audit": HardDrive,
+  "server-audit": Server,
   "save-omarchy-window-layout": PanelsTopLeft,
   "ai-tools-update": RefreshCw,
   "test-suite-hardening": ScanLine,

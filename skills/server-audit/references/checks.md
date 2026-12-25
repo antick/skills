@@ -23,6 +23,8 @@ a finding and what commonly causes a wrong one.
   a case with `sshd -T -C user=NAME,host=HOST,addr=ADDRESS`.
 - **Finding:** `passwordauthentication yes` on a reachable port, or
   `kbdinteractiveauthentication yes` when it still allows a plain password.
+- Older versions also print `challengeresponseauthentication`. When it is `yes`,
+  `KbdInteractiveAuthentication no` in the file has no effect.
 - **Finding:** `permitrootlogin yes` with password logins enabled. The value
   `prohibit-password` or `without-password` allows root by key only; that is
   Low, or acceptable when root by key is the only administrative access.

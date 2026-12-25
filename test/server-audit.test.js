@@ -101,6 +101,34 @@ test("setuid check covers separate mounts and ignores packaged programs", linux,
   assert.ok(output.includes(`${server.root}/share (nfs4)`), "skipped filesystem is not disclosed");
 });
 
+test("container storage on its own disk is disclosed as not searched", linux, (context) => {
+  const server = fakeServer(context, { apk: "exit 1" });
+  mkdirSync(path.join(server.root, "proc/acpi"), { recursive: true });
+  const inside = server.write("var/lib/docker/rootsh", "", 0o4755);
+  const planted = server.write("var/rootsh", "", 0o4755);
+  server.write("proc/mounts", [
+    `/dev/vda ${server.root}/var ext4 rw 0 0`,
+    `/dev/vdb ${server.root}/var/lib/docker ext4 rw 0 0`,
+    `tmpfs ${server.root}/proc/acpi tmpfs ro 0 0`,
+  ].join("\n") + "\n");
+  const output = server.run("files");
+  const [searched, skipped] = output.split("-- filesystems searched for setuid files\n")[1]
+    .split("-- filesystems NOT searched for setuid files\n");
+  assert.equal(searched.trim(), `${server.root}/var`);
+  assert.ok(skipped.includes(`${server.root}/var/lib/docker (excluded`), skipped);
+  assert.ok(output.includes(planted) && !output.includes(inside), output);
+});
+
+test("scheduled job listing includes every cron folder", linux, (context) => {
+  const server = fakeServer(context, {});
+  const folders = ["cron.d", "cron.hourly", "cron.daily", "cron.weekly", "cron.monthly"];
+  for (const folder of folders) server.write(`etc/${folder}/job-${folder}`, "");
+  server.write("etc/anacrontab", "");
+  const output = server.run("jobs");
+  for (const folder of folders) assert.ok(output.includes(`job-${folder}`), folder);
+  assert.match(output, /etc\/anacrontab/);
+});
+
 test("openSUSE update check never queries a repository without cached metadata", linux, (context) => {
   const server = fakeServer(context, {
     zypper: 'case "$*" in *list-*) echo "$*" >> "$SERVER_AUDIT_ROOT/queried" ;; esac',
@@ -122,11 +150,19 @@ test("login check falls back to log files and never reports a missing source as 
   server.write("var/log/auth.log",
     entry("Failed password for root from 203.0.113.9 port 1 ssh2").repeat(3)
     + entry("Accepted password for root from 203.0.113.9 port 1 ssh2")
+    + entry("Invalid user bob from 203.0.113.9 port 1")
+    + entry("Failed password for invalid user bob from 203.0.113.9 port 1 ssh2")
     + entry("Invalid user x sshd[2]: Accepted password for admin from 192.0.2.1 port 1"));
   const output = server.run("logins");
-  assert.match(output, /failed attempts: 4/);
+  assert.match(output, /oldest entry: Dec 25 05:00:00\n/);
+  assert.match(output, /failed authentication lines: 4/);
+  assert.match(output, /invalid user lines .+: 2/);
   assert.match(output, /1 password root 203\.0\.113\.9/);
   assert.doesNotMatch(output, /password admin/);
+
+  const timestamp = "2026-12-25T05:00:00.123456+00:00";
+  server.write("var/log/auth.log", `${timestamp} host sshd-session[1]: Invalid user bob from 203.0.113.9 port 1\n`);
+  assert.ok(server.run("logins").includes(`oldest entry: ${timestamp}\n`));
 });
 
 test("nftables output keeps rules that accept all traffic", linux, (context) => {

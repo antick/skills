@@ -24,7 +24,9 @@ PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin"
 LC_ALL=C
 SYSTEMD_PAGER=
 ROOT=${SERVER_AUDIT_ROOT:-}
-export PATH LC_ALL SYSTEMD_PAGER ROOT
+# Snap and container storage holds copies of normal setuid programs.
+EXCLUDED="$ROOT/snap $ROOT/var/lib/docker $ROOT/var/lib/containerd $ROOT/var/lib/containers $ROOT/run/docker $ROOT/run/containerd"
+export PATH LC_ALL SYSTEMD_PAGER ROOT EXCLUDED
 
 # run LABEL SHELL_COMMAND: print bounded output and any failure status.
 # Stdin is closed so that commands cannot consume a script piped to "sh -s".
@@ -78,7 +80,7 @@ section_system() {
 }
 
 section_ssh() {
-  root sshd "effective sshd settings" "sshd -T | grep -Ei '^(port|listenaddress|permitrootlogin|passwordauthentication|kbdinteractiveauthentication|pubkeyauthentication|authenticationmethods|permitemptypasswords|maxauthtries|allowusers|allowgroups|denyusers|denygroups|x11forwarding|allowtcpforwarding|authorizedkeysfile|usepam) '"
+  root sshd "effective sshd settings" "sshd -T | grep -Ei '^(port|listenaddress|permitrootlogin|passwordauthentication|kbdinteractiveauthentication|challengeresponseauthentication|pubkeyauthentication|authenticationmethods|permitemptypasswords|maxauthtries|allowusers|allowgroups|denyusers|denygroups|x11forwarding|allowtcpforwarding|authorizedkeysfile|usepam) '"
   root grep "Include and Match lines (Match overrides are not in the settings above)" "grep -rnEi '^[[:space:]]*(include|match)[[:space:]]' /etc/ssh/sshd_config /etc/ssh/sshd_config.d"
   need systemctl "socket activation" "systemctl is-active ssh.socket sshd.socket; systemctl show ssh.socket -p Listen"
   root awk "authorized key counts" 'awk -F: '\''$7 !~ /(nologin|false|sync|halt|shutdown)$/ {print $1 ":" $6}'\'' /etc/passwd | while IFS=: read -r user home; do
@@ -169,11 +171,12 @@ section_bans() {
   need systemctl "ban services" "systemctl is-active fail2ban crowdsec crowdsec-firewall-bouncer sshguard"
 }
 
-# Read sshd log lines on stdin; print the failure count and the accepted logins.
+# Read sshd log lines on stdin; print failure counts and the accepted logins.
 # The prefix is anchored so that a crafted username cannot imitate a log entry.
 SSH_LOG_SUMMARY='
   lines=$(grep -E "^[^]]*sshd(-session)?\[[0-9]+\]: (Accepted|Failed|Invalid user)")
-  echo "failed attempts: $(printf "%s\n" "$lines" | grep -cE "\]: (Failed|Invalid user)")"
+  echo "failed authentication lines: $(printf "%s\n" "$lines" | grep -c "\]: Failed")"
+  echo "invalid user lines (one attempt can also write a failed line): $(printf "%s\n" "$lines" | grep -c "\]: Invalid user")"
   echo "accepted logins (count, method, user, source):"
   printf "%s\n" "$lines" | sed -nE "s/^[^]]*\]: Accepted ([^ ]+) for ([^ ]+) from ([^ ]+).*/\1 \2 \3/p" | sort | uniq -c | sort -rn'
 
@@ -189,7 +192,7 @@ section_logins() {
     for log in "$ROOT/var/log/auth.log" "$ROOT/var/log/secure" "$ROOT/var/log/messages"; do
       grep -qsE 'sshd(-session)?\[' "$log" || continue
       found=1
-      run "ssh logins in $log (whole file; rotated logs not read)" "echo \"oldest entry: \$(head -n 1 '$log' | cut -c 1-15)\"; { $SSH_LOG_SUMMARY; } < '$log'"
+      run "ssh logins in $log (whole file; rotated logs not read)" "echo \"oldest entry: \$(awk 'NR == 1 {print (\$1 ~ /^[0-9]+-/) ? \$1 : \$1 \" \" \$2 \" \" \$3; exit}' '$log')\"; { $SSH_LOG_SUMMARY; } < '$log'"
     done
     [ "$found" -eq 1 ] || printf '\n-- ssh logins\n[not checked: no journal or ssh log found]\n'
   fi
@@ -209,17 +212,23 @@ section_resources() {
   root journalctl "out-of-memory kills, last 7d" "journalctl -q -k --since -7d | grep -iE 'out of memory|oom-kill' | tail -5"
 }
 
-# Sort mounted folders into SEARCHED (local filesystems) and SKIPPED. Virtual
-# filesystems that cannot hold programs are left out of both lists.
+# Sort mounted folders into SEARCHED (local filesystems) and SKIPPED (other
+# filesystems and EXCLUDED folders). Virtual filesystems that cannot hold programs
+# are left out of both lists.
 list_mounts() {
   SEARCHED=
   SKIPPED=
+  for folder in $EXCLUDED; do
+    [ ! -d "$folder" ] || SKIPPED="$SKIPPED$folder (excluded: package or container storage)
+"
+  done
   while read -r _ mount type _; do
     mount=$(printf '%b' "$mount")
     [ -d "$mount" ] || continue
-    case $mount in
-      /proc/*|/sys/*|/snap/*|/var/lib/docker/*|/var/lib/containerd/*|/var/lib/containers/*|/run/containerd/*|/run/docker/*) continue ;;
-    esac
+    case $mount in "$ROOT"/proc/*|"$ROOT"/sys/*) continue ;; esac
+    for folder in $EXCLUDED; do
+      case $mount/ in "$folder"/*) continue 2 ;; esac
+    done
     [ "$mount" != / ] || type=root
     case $type in
       root|ext2|ext3|ext4|xfs|btrfs|zfs|f2fs|jfs|reiserfs|bcachefs|tmpfs|ramfs)
@@ -249,8 +258,10 @@ section_files() {
   run "filesystems NOT searched for setuid files" 'printf "%s" "$SKIPPED"'
   LIMIT=120
   # Merged-/usr systems can register a file under its path without /usr.
-  root find "$label" "owner='$owner'; "'printf "%s" "$SEARCHED" | while read -r mount; do
-    find "$mount" -xdev \( -path /proc -o -path /sys -o -path /var/lib/docker -o -path /var/lib/containerd -o -path /var/lib/containers -o -path /snap \) -prune -o -type f \( -perm -4000 -o -perm -2000 \) -print
+  root find "$label" "owner='$owner'; "'set -- -path /proc -o -path /sys
+  for folder in $EXCLUDED; do set -- "$@" -o -path "$folder"; done
+  printf "%s" "$SEARCHED" | while read -r mount; do
+    find "$mount" -xdev \( "$@" \) -prune -o -type f \( -perm -4000 -o -perm -2000 \) -print
   done | while read -r file; do
     if [ -n "$owner" ]; then
       $owner "$file" >/dev/null 2>&1 && continue
@@ -271,7 +282,7 @@ section_kernel() {
 
 section_jobs() {
   need systemctl "timers" "systemctl list-timers --all --no-legend --no-pager"
-  run "cron files (names only; entries can hold secrets)" "ls -l /etc/crontab /etc/cron.d /etc/cron.daily /etc/cron.weekly /var/spool/cron /var/spool/cron/crontabs 2>/dev/null; true"
+  run "cron files (names only; entries can hold secrets)" "cd $ROOT/ && ls -l etc/crontab etc/anacrontab etc/cron.d etc/cron.hourly etc/cron.daily etc/cron.weekly etc/cron.monthly var/spool/cron var/spool/cron/crontabs 2>/dev/null; true"
   need journalctl "log disk usage" "journalctl --disk-usage; ls -d /var/log/journal"
 }
 

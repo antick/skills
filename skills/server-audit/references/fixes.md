@@ -5,7 +5,6 @@
 **Routine:** reversible, with no effect on access or running services.
 
 - Refresh package lists.
-- Enable automatic security updates without automatic reboot.
 - Correct a file mode, but only after you confirm which accounts and services read
   the file and that they keep access. Record the old mode first.
 
@@ -15,7 +14,8 @@
 - Turning on a firewall or changing its rules.
 - Adding or changing a fail2ban jail; it can ban users and deployment servers.
 - Any file mode change when you do not know what reads the file.
-- Installing package upgrades; they can restart services.
+- Installing package upgrades or turning on automatic updates. Both can restart
+  services; automatic updates install all pending security updates on the next run.
 - Rebooting, or restarting a database, container, or public service.
 - Changing which address or port a service uses.
 - Removing packages, files, logs, containers, or volumes.
@@ -57,26 +57,38 @@ be created, do not make the change without explicit approval of that risk.
    new connection. Without this, do not disable passwords or root login. If root
    by key is the only access, keep it until another account is proven.
 2. Check automated users, such as deployment and backup jobs, that need access.
-3. Confirm that the main file includes `/etc/ssh/sshd_config.d/*.conf` near the
-   top. Write a drop-in whose name sorts first, because the first value wins:
+3. Choose where to put the settings. The first value wins, so they must load first:
 
    ```text
-   # /etc/ssh/sshd_config.d/00-server-audit.conf
    PasswordAuthentication no
    KbdInteractiveAuthentication no
    PermitRootLogin prohibit-password
    ```
 
    Use `PermitRootLogin no` only when no one needs root by key. Keep
-   `KbdInteractiveAuthentication` when it provides a second factor.
-4. Start the rollback with this undo command. The service is `ssh` on Debian and
-   Ubuntu, and `sshd` on RHEL-family systems:
+   `KbdInteractiveAuthentication` when it provides a second factor. If `sshd -T`
+   prints `challengeresponseauthentication`, this is an older version. Then also
+   set `ChallengeResponseAuthentication no`, or the line above has no effect.
+
+   **The main file has an `Include` for `/etc/ssh/sshd_config.d/*.conf` near the
+   top:** use the drop-in `/etc/ssh/sshd_config.d/00-server-audit.conf`. Make sure
+   that no other file sorts before it.
+
+   **It has no such `Include`, as on RHEL 8:** drop-ins are ignored without an
+   error. Back up `/etc/ssh/sshd_config`, then put the settings at the top of that
+   file, above every `Match` block.
+4. Start the rollback with the matching undo command before you write the settings.
+   The service is `ssh` on Debian and Ubuntu, and `sshd` on most other systems:
 
    ```sh
-   rm -f /etc/ssh/sshd_config.d/00-server-audit.conf && sshd -t && systemctl reload ssh
+   # Drop-in
+   rm -f /etc/ssh/sshd_config.d/00-server-audit.conf && sshd -t && systemctl reload SERVICE
+   # Main file
+   cp -a BACKUP_FOLDER/sshd_config /etc/ssh/sshd_config && sshd -t && systemctl reload SERVICE
    ```
 
-5. Run `sshd -t`. Reload only if it passes. Check `sshd -T`, then test a new login.
+5. Run `sshd -t`. Confirm that `sshd -T` shows every new value; a valid file can
+   still be ignored. Reload only if both checks pass, then test a new login.
 
 Do not change the port as a security fix. If the user wants another port, open it
 in every firewall first, handle `ssh.socket` when it is active, update the
@@ -111,17 +123,25 @@ works.
    ufw --force enable
    ```
 
-4. For an active `firewalld`, make runtime changes first. The undo command is
-   `firewall-cmd --reload`, which discards them:
+4. For an active `firewalld`, record the current rules, then change only the
+   running rules. The undo command reverses each change you make, and nothing else:
 
    ```sh
    firewall-cmd --get-active-zones            # find the zone in use
-   firewall-cmd --zone=ZONE --add-port=SSH_PORT/tcp
+   firewall-cmd --zone=ZONE --list-all        # record this before the change
    firewall-cmd --zone=ZONE --remove-port=UNNEEDED_PORT/tcp
+   # Undo command
+   firewall-cmd --zone=ZONE --add-port=UNNEEDED_PORT/tcp
    ```
 
-   Also check `--list-services`; a service entry can open a port. After the new
-   login works, save with `firewall-cmd --runtime-to-permanent`.
+   If the SSH port is not open, add it first. If it is already open, leave it out
+   of the undo command, or the undo will close it. A service entry can also open a
+   port.
+
+   After the new login works, run each change again with `--permanent` to save it.
+   Never use `firewall-cmd --reload` as the undo; it discards every unsaved rule,
+   which can include the SSH port. Never save with `--runtime-to-permanent`; it
+   makes temporary bans permanent.
 5. For an inactive `firewalld`, add the ports before starting it. The undo command
    is `systemctl disable --now firewalld`:
 
@@ -144,6 +164,9 @@ clients first with `ss -tnp`; other servers may depend on it. If it was reachabl
 without authentication, treat its data and credentials as possibly exposed.
 
 ## Updates
+
+Before you turn on automatic updates, show the pending updates and name the
+services that may restart. Keep automatic reboots off unless the user wants them.
 
 - **Debian and Ubuntu:** install `unattended-upgrades`, set
   `APT::Periodic::Update-Package-Lists "1";` and

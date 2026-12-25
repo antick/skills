@@ -53,6 +53,18 @@ root() {
   else printf '\n-- %s\n[not checked: needs root]\n' "$2"; fi
 }
 
+# Print the package manager that owns this system. A package tool can be installed
+# on a foreign distribution, so check for its database as well as its command.
+package_manager() {
+  if [ -s /var/lib/dpkg/status ] && command -v apt-get >/dev/null 2>&1; then echo apt
+  elif [ -d /var/lib/pacman/local ] && command -v pacman >/dev/null 2>&1; then echo pacman
+  elif command -v apk >/dev/null 2>&1; then echo apk
+  elif command -v zypper >/dev/null 2>&1; then echo zypper
+  elif command -v dnf >/dev/null 2>&1; then echo dnf
+  elif command -v yum >/dev/null 2>&1; then echo yum
+  fi
+}
+
 section_system() {
   run "os" "grep -E '^(PRETTY_NAME|ID|VERSION_ID)=' /etc/os-release"
   run "kernel and uptime" "uname -sr; uptime"
@@ -104,7 +116,8 @@ section_containers() {
 }
 
 section_updates() {
-  if command -v apt-get >/dev/null 2>&1; then
+  manager=$(package_manager)
+  if [ "$manager" = apt ]; then
     run "package list age (old lists hide pending updates)" "stat -c '%y %n' /var/lib/apt/periodic/update-success-stamp /var/lib/apt/lists"
     run "pending apt upgrades" "apt-get -s -o Debug::NoLocking=1 dist-upgrade | grep '^Inst' || true"
     run "pending security upgrades (count)" "apt-get -s -o Debug::NoLocking=1 dist-upgrade | grep '^Inst' | grep -ci security || true"
@@ -112,12 +125,29 @@ section_updates() {
     run "automatic upgrade settings" "apt-config dump | grep -E '^(APT::Periodic|Unattended-Upgrade::(Automatic-Reboot|Allowed-Origins|Origins-Pattern))'"
     run "automatic upgrade package and timer" "dpkg-query -W -f '\${Package} \${Status}\n' unattended-upgrades; systemctl is-enabled apt-daily.timer apt-daily-upgrade.timer"
     run "reboot required" "cat /var/run/reboot-required /var/run/reboot-required.pkgs 2>/dev/null || echo 'no reboot flag'"
-  elif command -v dnf >/dev/null 2>&1; then
-    run "pending updates from cached metadata (exit 100 means updates exist)" "dnf -q -C check-update"
-    run "pending security advisories from cached metadata" "dnf -q -C updateinfo list --security"
-    run "automatic upgrade timers" "systemctl list-timers --all 'dnf*'"
+  elif [ "$manager" = dnf ] || [ "$manager" = yum ]; then
+    security=--security
+    [ "$manager" = dnf ] || security=security
+    run "pending updates from cached metadata (exit 100 means updates exist)" "$manager -q -C check-update"
+    run "pending security advisories from cached metadata" "$manager -q -C updateinfo list $security"
+    need systemctl "automatic upgrade timers and services" "systemctl list-timers --all 'dnf*'; systemctl is-enabled yum-cron"
     need needs-restarting "reboot required (exit 1 means yes)" "needs-restarting -r"
-  elif command -v apk >/dev/null 2>&1; then
+  elif [ "$manager" = zypper ]; then
+    # Even with --no-refresh, zypper downloads metadata for an uncached repository.
+    uncached=$(awk '/^\[/ {alias=substr($0, 2, length($0) - 2)} /^enabled=1/ {print alias}' /etc/zypp/repos.d/*.repo 2>/dev/null |
+      while read -r alias; do [ -s "/var/cache/zypp/solv/$alias/solv" ] || echo "$alias"; done)
+    if [ -n "$uncached" ]; then
+      printf '\n-- pending updates\n[not checked: no cached metadata for: %s]\n' "$(echo $uncached)"
+    else
+      run "package list age (old lists hide pending updates)" "stat -c '%y %n' /var/cache/zypp/solv/*/solv"
+      run "pending updates from cached metadata" "zypper --non-interactive --no-refresh list-updates"
+      run "pending security patches from cached metadata" "zypper --non-interactive --no-refresh list-patches --category security"
+    fi
+    run "reboot required (exit 102 means yes)" "zypper --non-interactive needs-rebooting"
+  elif [ "$manager" = pacman ]; then
+    run "package list age (old lists hide pending updates)" "stat -c '%y %n' /var/lib/pacman/sync/*.db"
+    run "pending updates from cached lists (exit 1 without output means none)" "pacman -Qu"
+  elif [ "$manager" = apk ]; then
     run "pending updates from cached index" "apk --no-network version -l '<'"
   else
     printf '\n-- updates\n[not checked: unsupported package manager]\n'
@@ -153,10 +183,22 @@ section_resources() {
 
 section_files() {
   run "sensitive file modes" "stat -c '%a %U:%G %n' /etc/passwd /etc/shadow /etc/sudoers /etc/ssh/ssh_host_*_key"
-  root find "setuid or setgid files not owned by a package" 'find / -xdev \( -path /proc -o -path /sys -o -path /var/lib/docker -o -path /var/lib/containerd -o -path /var/lib/containers -o -path /snap \) -prune -o -type f \( -perm -4000 -o -perm -2000 \) -print | while read -r file; do
-    if command -v dpkg >/dev/null 2>&1; then dpkg -S "$file" >/dev/null 2>&1 || dpkg -S "${file#/usr}" >/dev/null 2>&1 || ls -l "$file"
-    elif command -v rpm >/dev/null 2>&1; then rpm -qf "$file" >/dev/null 2>&1 || ls -l "$file"
-    else ls -l "$file"; fi
+  case $(package_manager) in
+    apt) owner='dpkg -S' ;;
+    dnf|yum|zypper) owner='rpm -qf' ;;
+    pacman) owner='pacman -Qqo' ;;
+    apk) owner='apk info --who-owns' ;;
+    *) owner='' ;;
+  esac
+  label="setuid or setgid files not owned by a package"
+  [ -n "$owner" ] || label="all setuid or setgid files [package ownership not checked: unsupported package manager]"
+  # Merged-/usr systems can register a file under its path without /usr.
+  root find "$label" "owner='$owner'; "'find / -xdev \( -path /proc -o -path /sys -o -path /var/lib/docker -o -path /var/lib/containerd -o -path /var/lib/containers -o -path /snap \) -prune -o -type f \( -perm -4000 -o -perm -2000 \) -print | while read -r file; do
+    if [ -n "$owner" ]; then
+      $owner "$file" >/dev/null 2>&1 && continue
+      [ "$file" != "${file#/usr}" ] && $owner "${file#/usr}" >/dev/null 2>&1 && continue
+    fi
+    ls -l "$file"
   done; true'
   root find "world-writable system and service files" "find /etc /usr/local /opt /srv /var/www /root -xdev -type f -perm -0002 2>/dev/null; true"
   root find "secret-like files readable by every user (paths only)" "find /home /opt /srv /var/www -xdev -maxdepth 6 -type f \\( -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name '*.key' -o -name 'id_rsa' -o -name 'id_ed25519' \\) -perm -0004 -not -path '*/node_modules/*' 2>/dev/null; true"

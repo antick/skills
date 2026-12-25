@@ -96,7 +96,27 @@ works.
    ufw --force enable
    ```
 
-4. Test a new login and each public service from outside.
+4. For an active `firewalld`, make runtime changes first. The undo command is
+   `firewall-cmd --reload`, which discards them:
+
+   ```sh
+   firewall-cmd --get-active-zones            # find the zone in use
+   firewall-cmd --zone=ZONE --add-port=SSH_PORT/tcp
+   firewall-cmd --zone=ZONE --remove-port=UNNEEDED_PORT/tcp
+   ```
+
+   Also check `--list-services`; a service entry can open a port. After the new
+   login works, save with `firewall-cmd --runtime-to-permanent`.
+5. For an inactive `firewalld`, add the ports before starting it. The undo command
+   is `systemctl disable --now firewalld`:
+
+   ```sh
+   firewall-offline-cmd --add-port=SSH_PORT/tcp
+   systemctl enable --now firewalld
+   ```
+
+   Starting it can disturb Docker networking. Check container access afterward.
+6. Test a new login and each public service from outside.
 
 **Docker ports** bypass `ufw`. Publish the port on loopback instead, such as
 `127.0.0.1:5432:5432`, or remove the mapping when only other containers use it.
@@ -116,7 +136,13 @@ without authentication, treat its data and credentials as possibly exposed.
   `/etc/apt/apt.conf.d/20auto-upgrades`, then run `unattended-upgrade --dry-run`.
 - **RHEL family:** install `dnf-automatic`, set `upgrade_type = security` and
   `apply_updates = yes` in `/etc/dnf/automatic.conf`, then enable
-  `dnf-automatic.timer`.
+  `dnf-automatic.timer`. Fedora with dnf5 uses the package
+  `dnf5-plugin-automatic` and `dnf5-automatic.timer` instead.
+- **`yum`-only systems, such as CentOS 7:** these are usually past their support
+  date. Report migration to a supported release as the fix.
+- **openSUSE:** `zypper patch --category security` installs security patches.
+- **Arch:** only a full `pacman -Syu` is supported. Never run `pacman -Sy` alone.
+- **Alpine:** `apk upgrade` installs updates for the current release.
 - Before installing upgrades, show the package list and name the services that
   may restart. Confirm a recent backup or snapshot. Keep existing configuration
   files, and never start a release upgrade as part of this work.

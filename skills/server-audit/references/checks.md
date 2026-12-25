@@ -83,6 +83,9 @@ a finding and what commonly causes a wrong one.
 
 ## files
 
+- When the output says that package ownership was not checked, the list contains
+  every setuid file, including normal ones such as `sudo`. It is not evidence of
+  a compromise. Verify unfamiliar files one at a time.
 - An unowned setuid file in a normal program folder may come from a manual
   install. An unowned setuid shell, or one in `/tmp` or a home folder, is a
   sign of compromise.

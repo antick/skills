@@ -65,6 +65,8 @@ a finding and what commonly causes a wrong one.
   interface. Check IPv6 separately; it is often left open.
 - An installed firewall is not an active one. Look for a default `deny` or
   `drop` on incoming traffic. An `ACCEPT` policy with no rules filters nothing.
+- In `firewalld`, `services`, `ports`, `protocols`, `source-ports`, `forward-ports`,
+  and `rich rules` can all let traffic in. A forwarded port can expose another machine.
 - A provider firewall may filter traffic before it reaches the server. When its
   state is unknown, say so and lower the certainty, not the evidence.
 - **Critical when reachable without strong authentication:** databases, Redis,

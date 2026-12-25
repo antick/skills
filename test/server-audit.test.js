@@ -281,6 +281,17 @@ test("out-of-memory check names its source and never reports a missing log as cl
   assert.match(check(journal("Linux version 6.1"), "exit 1"), /\nnone found in this source$/);
 });
 
+test("firewalld output keeps every kind of rule that lets traffic in", linux, (context) => {
+  const rules = [
+    "public (active)", "  services: ssh", "  ports: 443/tcp", "  protocols: gre", "  forward: yes",
+    "  forward-ports: ", "\tport=8080:proto=tcp:toport=5432:toaddr=10.0.0.5", "  source-ports: 53/udp", "  rich rules: ",
+  ];
+  const server = fakeServer(context, { "firewall-cmd": 'case "$1" in --state) echo running ;; *) cat "$SERVER_AUDIT_ROOT/zones" ;; esac' });
+  server.write("zones", [...rules, "  icmp-blocks: echo-request"].join("\n") + "\n");
+  const output = server.run("firewall").split(/-- firewalld .*\n/)[1].split("\n\n")[0];
+  assert.deepEqual(output.split("\n"), ["running", ...rules]);
+});
+
 test("nftables output keeps rules that accept all traffic", linux, (context) => {
   const server = fakeServer(context, {
     nft: 'printf "chain input {\\n policy drop;\\n ip saddr 0.0.0.0/0 accept\\n}\\n"',

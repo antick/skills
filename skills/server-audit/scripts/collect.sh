@@ -163,7 +163,7 @@ section_accounts() {
 section_firewall() {
   MAX_LINES=300
   root ufw "ufw" "ufw status verbose"
-  root firewall-cmd "firewalld" "firewall-cmd --state && firewall-cmd --list-all-zones | grep -vE '^[[:space:]]*(icmp|source-ports|protocols|forward)'"
+  root firewall-cmd "firewalld zones (ICMP settings omitted)" "firewall-cmd --state && firewall-cmd --list-all-zones | grep -vE '^[[:space:]]*icmp-block'"
   root nft "nftables ruleset (set contents omitted when supported)" "nft -t list ruleset 2>/dev/null || nft list ruleset"
   root iptables "iptables IPv4 filter (ufw internal chains omitted)" "iptables -S | grep -vE '^-[AN] ufw6?-(before|after|reject|track|logging|skip|not)'"
   root ip6tables "iptables IPv6 filter (ufw internal chains omitted)" "ip6tables -S | grep -vE '^-[AN] ufw6?-(before|after|reject|track|logging|skip|not)'"

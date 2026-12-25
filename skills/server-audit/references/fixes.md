@@ -48,8 +48,18 @@ systemctl stop server-audit-rollback.timer
 
 A login from the server to itself does not prove outside access. When the agent
 runs on the server, ask the user to open a new connection and confirm. If nobody
-confirms, let the rollback run, then verify the restored state. If a timer cannot
-be created, do not make the change without explicit approval of that risk.
+confirms, let the rollback run, then verify the restored state.
+
+After a rollback runs, check it with `systemctl status server-audit-rollback.service`.
+If it failed, restore the previous state from the open session. A failed rollback
+also blocks the next timer with the error `already loaded`. After you confirm the
+restored state, clear it:
+
+```sh
+systemctl reset-failed server-audit-rollback.service
+```
+
+If a timer cannot be created, do not make the change without explicit approval of that risk.
 
 ## SSH
 

@@ -133,7 +133,7 @@ section_updates() {
     run "held packages" "apt-mark showhold"
     run "automatic upgrade settings" "apt-config dump | grep -E '^(APT::Periodic|Unattended-Upgrade::(Automatic-Reboot|Allowed-Origins|Origins-Pattern))'"
     run "automatic upgrade package and timer" "dpkg-query -W -f '\${Package} \${Status}\n' unattended-upgrades; systemctl is-enabled apt-daily.timer apt-daily-upgrade.timer"
-    run "reboot required" "cat /var/run/reboot-required /var/run/reboot-required.pkgs 2>/dev/null || echo 'no reboot flag'"
+    run "reboot required" "if [ -e $ROOT/var/run/reboot-required ]; then cat $ROOT/var/run/reboot-required*; else echo 'no reboot flag; this does not prove that no reboot is needed, so compare the kernels below'; fi"
   elif [ "$manager" = dnf ] || [ "$manager" = yum ]; then
     security=--security
     [ "$manager" = dnf ] || security=security
@@ -161,7 +161,7 @@ section_updates() {
   else
     printf '\n-- updates\n[not checked: unsupported package manager]\n'
   fi
-  run "newest installed kernels" "ls -1t /lib/modules | head -5"
+  run "running kernel, then installed kernels from old to new" "uname -r; echo; ls -1 $ROOT/lib/modules | sort -V | tail -n 5"
 }
 
 section_bans() {

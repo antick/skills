@@ -13,6 +13,9 @@ a finding and what commonly causes a wrong one.
   write; during a read-only audit, report the age instead.
 - An installed `unattended-upgrades` package is not enough. The periodic settings
   must be `"1"` and the timer enabled.
+- A missing reboot flag proves nothing, because optional packages create it. Compare
+  the running kernel with the newest installed kernel of the same type. If the
+  running one is older, a reboot is pending. In a container, the host sets the kernel.
 - Held packages can block security fixes. Ask why they are held.
 
 ## ssh

@@ -129,6 +129,25 @@ test("scheduled job listing includes every cron folder", linux, (context) => {
   assert.match(output, /etc\/anacrontab/);
 });
 
+test("a missing reboot flag is not proof, and an outdated running kernel is visible", linux, (context) => {
+  const server = fakeServer(context, {
+    uname: 'case "$1" in -r) echo 6.1.0-9-amd64 ;; *) echo Linux ;; esac',
+    "apt-get": "exit 0", "apt-mark": "exit 0", "apt-config": "exit 0", "dpkg-query": "exit 0",
+  });
+  server.write("var/lib/dpkg/status", "Package: base\n");
+  for (const version of ["6.1.0-10-amd64", "6.1.0-9-amd64"]) {
+    mkdirSync(path.join(server.root, "lib/modules", version), { recursive: true });
+  }
+  const output = server.run("updates");
+  assert.match(output, /no reboot flag; this does not prove/);
+  assert.match(output, /old to new\n6\.1\.0-9-amd64\n\n6\.1\.0-9-amd64\n6\.1\.0-10-amd64\n/);
+
+  server.write("var/run/reboot-required", "*** System restart required ***\n");
+  const flagged = server.run("updates");
+  assert.match(flagged, /\*\*\* System restart required/);
+  assert.doesNotMatch(flagged, /no reboot flag/);
+});
+
 test("openSUSE update check never queries a repository without cached metadata", linux, (context) => {
   const server = fakeServer(context, {
     zypper: 'case "$*" in *list-*) echo "$*" >> "$SERVER_AUDIT_ROOT/queried" ;; esac',

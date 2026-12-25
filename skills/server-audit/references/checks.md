@@ -45,6 +45,11 @@ a finding and what commonly causes a wrong one.
   account with a login shell.
 - Members of `docker`, `lxd`, `incus`, and `libvirt` can become root. Treat them
   as administrators.
+- A user can have `sudo` access through a direct rule, without an administrative
+  group. Compare every rule with the accounts that should have it.
+- `NOPASSWD` and `Defaults !authenticate` both mean that no password is needed.
+- Rules from a directory service are not listed. Check `/etc/nsswitch.conf` for a
+  `sudoers` line that names `sss` or `ldap`.
 - `NOPASSWD: ALL` is common for cloud and deployment users. Rate it by who can
   use that account. A narrow rule for one command is usually fine, unless the
   command can run a shell or write any file.

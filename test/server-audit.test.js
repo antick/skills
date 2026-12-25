@@ -103,6 +103,31 @@ test("key check covers nologin accounts and custom key locations", linux, (conte
   assert.match(output, /\[not checked: keys from AuthorizedKeysCommand\]/);
 });
 
+test("sudo rules include direct users, !authenticate, and included files", linux, (context) => {
+  const server = fakeServer(context, {});
+  server.write("etc/sudoers", [
+    "# old ALL=(ALL) ALL",
+    "root ALL=(ALL:ALL) ALL",
+    "#1005 ALL=(ALL) ALL",
+    `@includedir ${server.root}/etc/sudoers.d`,
+    "#include extra-rules",
+  ].join("\n") + "\n");
+  server.write("etc/sudoers.d/deploy", "deploy ALL=(ALL) NOPASSWD: ALL\n");
+  server.write("etc/sudoers.d/carol", "Defaults:carol !authenticate\ncarol ALL=(ALL) ALL\n");
+  server.write("etc/sudoers.d/ignored.bak", "ghost ALL=(ALL) ALL\n");
+  server.write("etc/extra-rules", "dave ALL=(ALL) ALL\n");
+  const output = server.run("accounts");
+  for (const rule of [
+    "sudoers.d/deploy:1:deploy ALL=(ALL) NOPASSWD: ALL", "sudoers.d/carol:1:Defaults:carol !authenticate",
+    "extra-rules:1:dave ALL=(ALL) ALL", "sudoers:3:#1005 ALL=(ALL) ALL",
+  ]) assert.ok(output.includes(rule), `${rule}\n${output}`);
+  assert.doesNotMatch(output, /ghost|# old/);
+});
+
+test("sudo rules without a sudoers file are not reported as clean", linux, (context) => {
+  assert.match(fakeServer(context, {}).run("accounts"), /\[not checked: no sudoers file found\]/);
+});
+
 test("setuid check covers separate mounts and ignores packaged programs", linux, (context) => {
   const server = fakeServer(context, {
     apk: 'case "$3" in */sudo) exit 0 ;; *) exit 1 ;; esac',

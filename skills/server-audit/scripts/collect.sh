@@ -123,13 +123,35 @@ section_ssh() {
   done; true'
 }
 
+# Print the active lines of the sudoers file and of every file it includes. In
+# sudoers, "#include", "#includedir", and "#<uid>" are not comments. Like sudo,
+# skip files in an included folder whose names contain "." or end in "~".
+SUDO_RULES='
+  show() (
+    [ "$2" -lt 10 ] || { echo "[incomplete: includes nested too deeply at $1]"; exit; }
+    [ -f "$1" ] || { echo "[not found: $1]"; exit; }
+    grep -nHE "^[[:space:]]*([^#[:space:]]|#include(dir)?[[:space:]]|#[0-9])" "$1"
+    sed -nE "s/^[[:space:]]*[@#](include|includedir)[[:space:]]+\"?([^\"]*[^\"[:space:]])\"?[[:space:]]*$/\1 \2/p" "$1" |
+      while read -r kind target; do
+        case $target in /*) ;; *) target=$(dirname "$1")/$target ;; esac
+        if [ "$kind" = include ]; then show "$target" $(($2 + 1)); continue; fi
+        for file in "$target"/*; do
+          case ${file##*/} in *.*|*~) continue ;; esac
+          [ ! -f "$file" ] || show "$file" $(($2 + 1))
+        done
+      done
+  )
+  main="$ROOT/etc/sudoers"
+  [ -f "$main" ] || main="$ROOT/usr/etc/sudoers"
+  if [ -f "$main" ]; then show "$main" 0; else echo "[not checked: no sudoers file found]"; fi'
+
 section_accounts() {
   run "accounts with uid 0" "awk -F: '\$3 == 0 {print \$1}' /etc/passwd"
   run "accounts with a login shell" "awk -F: '\$7 !~ /(nologin|false|sync|halt|shutdown)\$/ {print \$1, \"uid=\" \$3, \$7}' /etc/passwd"
   root awk "accounts with an empty password" "awk -F: '\$2 == \"\" {print \$1}' /etc/shadow"
   root awk "accounts with a usable password" "awk -F: '\$2 ~ /^[\$]/ {print \$1}' /etc/shadow"
   run "administrative groups" "grep -E '^(sudo|wheel|admin|docker|lxd|incus|libvirt):' /etc/group"
-  root grep "passwordless sudo rules" "grep -rnE '^[^#]*NOPASSWD' /etc/sudoers /etc/sudoers.d"
+  root grep "sudo rules (NOPASSWD and !authenticate need no password)" "$SUDO_RULES"
 }
 
 section_firewall() {

@@ -79,14 +79,47 @@ section_system() {
   need timedatectl "clock" "timedatectl show -p Timezone -p NTPSynchronized"
 }
 
+# List "account|shell|key file" for each passwd entry and AuthorizedKeysFile
+# pattern, expanding %u, %U, %h, and %% as sshd does.
+KEY_PATHS='
+  BEGIN { count = split(ENVIRON["KEY_PATTERNS"], patterns, " ") }
+  {
+    for (i = 1; i <= count; i++) {
+      pattern = patterns[i]
+      if (pattern == "none") continue
+      if (pattern ~ /^\// && pattern !~ /%/) {
+        if (NR == 1) print "(every account)|any|" pattern
+        continue
+      }
+      path = ""
+      for (j = 1; j <= length(pattern); j++) {
+        char = substr(pattern, j, 1)
+        if (char == "%") {
+          char = substr(pattern, ++j, 1)
+          if (char == "u") char = $1
+          else if (char == "U") char = $3
+          else if (char == "h") char = $6
+        }
+        path = path char
+      }
+      if (path !~ /^\//) path = $6 "/" path
+      print $1 "|" $7 "|" path
+    }
+  }'
+
 section_ssh() {
-  root sshd "effective sshd settings" "sshd -T | grep -Ei '^(port|listenaddress|permitrootlogin|passwordauthentication|kbdinteractiveauthentication|challengeresponseauthentication|pubkeyauthentication|authenticationmethods|permitemptypasswords|maxauthtries|allowusers|allowgroups|denyusers|denygroups|x11forwarding|allowtcpforwarding|authorizedkeysfile|usepam) '"
+  root sshd "effective sshd settings" "sshd -T | grep -Ei '^(port|listenaddress|permitrootlogin|passwordauthentication|kbdinteractiveauthentication|challengeresponseauthentication|pubkeyauthentication|authenticationmethods|permitemptypasswords|maxauthtries|allowusers|allowgroups|denyusers|denygroups|x11forwarding|allowtcpforwarding|authorizedkeysfile|authorizedkeyscommand|trustedusercakeys|usepam) '"
   root grep "Include and Match lines (Match overrides are not in the settings above)" "grep -rnEi '^[[:space:]]*(include|match)[[:space:]]' /etc/ssh/sshd_config /etc/ssh/sshd_config.d"
   need systemctl "socket activation" "systemctl is-active ssh.socket sshd.socket; systemctl show ssh.socket -p Listen"
-  root awk "authorized key counts" 'awk -F: '\''$7 !~ /(nologin|false|sync|halt|shutdown)$/ {print $1 ":" $6}'\'' /etc/passwd | while IFS=: read -r user home; do
-    for file in "$home/.ssh/authorized_keys" "$home/.ssh/authorized_keys2"; do
-      [ -f "$file" ] && echo "$user keys=$(grep -cvE "^[[:space:]]*(#|$)" "$file") mode=$(stat -c %a "$file") owner=$(stat -c %U "$file") $file"
-    done
+  KEY_PATTERNS=$(sshd -T 2>/dev/null | awk 'tolower($1) == "authorizedkeysfile" {$1 = ""; print}')
+  KEY_SOURCE="from sshd settings"
+  [ -n "$KEY_PATTERNS" ] || { KEY_PATTERNS=".ssh/authorized_keys .ssh/authorized_keys2"; KEY_SOURCE="defaults; sshd settings unavailable"; }
+  export KEY_PATTERNS KEY_SOURCE KEY_PATHS
+  root awk "authorized keys for all local accounts (a nologin account can still open tunnels)" 'echo "locations ($KEY_SOURCE):" $KEY_PATTERNS
+  sshd -T 2>/dev/null | grep -i "^authorizedkeyscommand " | grep -vi " none$" && echo "[not checked: keys from AuthorizedKeysCommand]"
+  awk -F: "$KEY_PATHS" "$ROOT/etc/passwd" | while IFS="|" read -r user shell file; do
+    [ -f "$file" ] || continue
+    echo "$user keys=$(grep -cvE "^[[:space:]]*(#|$)" "$file") shell=$shell mode=$(stat -c %a "$file") owner=$(stat -c %U "$file") $file"
   done; true'
 }
 

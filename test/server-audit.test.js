@@ -82,6 +82,27 @@ for (const kernel of ["Darwin", "MINGW64_NT-10.0"]) {
   });
 }
 
+test("key check covers nologin accounts and custom key locations", linux, (context) => {
+  const server = fakeServer(context, {
+    sshd: 'printf "authorizedkeysfile .ssh/authorized_keys $SERVER_AUDIT_ROOT/keys/%%u $SERVER_AUDIT_ROOT/shared\\n"; echo "authorizedkeyscommand /usr/bin/lookup"',
+  });
+  const home = (user) => path.join(server.root, "home", user);
+  server.write("etc/passwd", [
+    `www-data:x:33:33::${home("www-data")}:/usr/sbin/nologin`,
+    `bob:x:1000:1000::${home("bob")}:/bin/bash`,
+    `nokeys:x:1001:1001::${home("nokeys")}:/bin/bash`,
+  ].join("\n") + "\n");
+  server.write("home/www-data/.ssh/authorized_keys", "# comment\nssh-ed25519 AAAA private-comment\n");
+  server.write("keys/bob", "ssh-ed25519 AAAA\nssh-ed25519 BBBB\n");
+  server.write("shared", "ssh-ed25519 CCCC\n");
+  const output = server.run("ssh");
+  assert.match(output, /www-data keys=1 shell=\/usr\/sbin\/nologin .*\.ssh\/authorized_keys\n/);
+  assert.match(output, /bob keys=2 shell=\/bin\/bash .*\/keys\/bob\n/);
+  assert.equal(output.match(/^\(every account\) keys=1 /gm).length, 1);
+  assert.doesNotMatch(output, /nokeys keys|private-comment/);
+  assert.match(output, /\[not checked: keys from AuthorizedKeysCommand\]/);
+});
+
 test("setuid check covers separate mounts and ignores packaged programs", linux, (context) => {
   const server = fakeServer(context, {
     apk: 'case "$3" in */sudo) exit 0 ;; *) exit 1 ;; esac',

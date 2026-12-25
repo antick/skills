@@ -34,6 +34,10 @@ a finding and what commonly causes a wrong one.
 - Port 22 is not a finding. Another port reduces log noise, not risk.
 - On systems with an active `ssh.socket`, the socket controls the listening port.
 - Keys nobody recognizes, or key files writable by other users, are findings.
+- A key on a `nologin` account still works. It gives no shell, but it can open a
+  tunnel to services on loopback. Ask why a service account has a key.
+- The key list covers local accounts only. Check `Match` blocks, directory accounts,
+  `AuthorizedKeysCommand`, and `TrustedUserCAKeys` separately when they are in use.
 
 ## accounts
 

@@ -1,37 +1,137 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 
 const script = new URL("../skills/server-audit/scripts/collect.sh", import.meta.url);
 const source = readFileSync(script, "utf8");
-const collect = (...sections) => spawnSync("sh", ["-s", "--", ...sections], {
-  input: source, encoding: "utf8", timeout: 60_000,
-});
+const documentedSections = [
+  "system", "ssh", "accounts", "firewall", "ports", "containers", "updates", "bans",
+  "logins", "services", "resources", "files", "kernel", "jobs", "certs",
+];
 const linux = { skip: process.platform !== "linux" && "the collector supports Linux only" };
 
-test("collector runs over stdin and reports only the requested sections", linux, () => {
-  const result = collect("system", "accounts");
+function collect(sections, env = {}) {
+  return spawnSync("sh", ["-s", "--", ...sections], {
+    input: source, encoding: "utf8", timeout: 120_000, env: { ...process.env, ...env },
+  });
+}
+
+// A fake server: stub commands come first on PATH, and mounts, logs, and package
+// databases are read from a temporary folder instead of the real system.
+function fakeServer(context, stubs) {
+  const root = mkdtempSync(path.join(os.tmpdir(), "server-audit-"));
+  context.after(() => rmSync(root, { recursive: true, force: true }));
+  const bin = path.join(root, "bin");
+  const write = (name, content, mode = 0o644) => {
+    const file = path.join(root, name);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, content);
+    chmodSync(file, mode);
+    return file;
+  };
+  for (const [name, body] of Object.entries({ id: "echo 0", ...stubs })) {
+    write(`bin/${name}`, `#!/bin/sh\n${body}\n`, 0o755);
+  }
+  const run = (...sections) => {
+    const result = collect(sections, { PATH: `${bin}:${process.env.PATH}`, SERVER_AUDIT_ROOT: root });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  return { root, write, run };
+}
+
+test("collector runs every documented section by default", linux, () => {
+  const result = collect([]);
+  assert.equal(result.status, 0, result.stderr);
+  const blocks = result.stdout.split(/^== /m).slice(1);
+  assert.deepEqual(blocks.map((block) => block.split("\n")[0]), [...documentedSections, "end"]);
+  for (const block of blocks.slice(0, -1)) assert.match(block, /^-- .+\n./m, `no evidence: ${block}`);
+});
+
+test("collector reports only the requested sections", linux, () => {
+  const result = collect(["system", "accounts"]);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(result.stdout.match(/^== .+$/gm), ["== system", "== accounts", "== end"]);
 });
 
-test("collector marks root-only checks as unchecked instead of passing them", {
-  skip: linux.skip || (process.getuid() === 0 && "requires a non-root user"),
-}, () => {
-  const { stdout } = collect("accounts");
-  assert.match(stdout, /-- accounts with an empty password\n\[not checked: needs root\]/);
+test("collector marks root-only checks as unchecked instead of passing them", linux, (context) => {
+  const output = fakeServer(context, { id: "echo 1000" }).run("accounts", "logins");
+  assert.match(output, /-- accounts with an empty password\n\[not checked: needs root\]/);
+  assert.match(output, /-- ssh logins\n\[not checked: needs root\]/);
 });
 
 test("collector rejects unknown sections before collecting anything", linux, () => {
-  const result = collect("system", "nonsense");
+  const result = collect(["system", "nonsense"]);
   assert.equal(result.status, 2);
   assert.match(result.stderr, /unknown section 'nonsense'/);
   assert.equal(result.stdout, "");
 });
 
-test("every documented section has an implementation", () => {
-  const sections = source.match(/^ALL="(.+)"$/m)[1].split(" ");
-  const implemented = [...source.matchAll(/^section_(\w+)\(\)/gm)].map((match) => match[1]);
-  assert.deepEqual(implemented, sections);
+for (const kernel of ["Darwin", "MINGW64_NT-10.0"]) {
+  test(`collector stops on ${kernel} without collecting anything`, {
+    skip: process.platform === "win32" && "requires a POSIX shell",
+  }, (context) => {
+    const { root } = fakeServer(context, { uname: `echo ${kernel}` });
+    const result = collect([], { PATH: `${path.join(root, "bin")}:${process.env.PATH}` });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /supports Linux only/);
+    assert.equal(result.stdout, "");
+  });
+}
+
+test("setuid check covers separate mounts and ignores packaged programs", linux, (context) => {
+  const server = fakeServer(context, {
+    apk: 'case "$3" in */sudo) exit 0 ;; *) exit 1 ;; esac',
+  });
+  const packaged = server.write("home/sudo", "", 0o4755);
+  const planted = server.write("temporary files/rootsh", "", 0o4755);
+  mkdirSync(path.join(server.root, "share"));
+  server.write("proc/mounts", [
+    `/dev/vdb ${server.root}/home ext4 rw 0 0`,
+    `tmpfs ${server.root}/temporary\\040files tmpfs rw 0 0`,
+    `host:/x ${server.root}/share nfs4 rw 0 0`,
+  ].join("\n") + "\n");
+  const output = server.run("files");
+  const listed = output.split("-- setuid or setgid files not owned by a package\n")[1].split("\n--")[0];
+  assert.ok(listed.includes(planted), listed);
+  assert.ok(!listed.includes(packaged), listed);
+  assert.ok(output.includes(`${server.root}/share (nfs4)`), "skipped filesystem is not disclosed");
+});
+
+test("openSUSE update check never queries a repository without cached metadata", linux, (context) => {
+  const server = fakeServer(context, {
+    zypper: 'case "$*" in *list-*) echo "$*" >> "$SERVER_AUDIT_ROOT/queried" ;; esac',
+  });
+  server.write("etc/zypp/repos.d/oss.repo", "[repo-oss]\nenabled=1\n");
+  assert.match(server.run("updates"), /\[not checked: no cached metadata for: repo-oss\]/);
+  assert.ok(!existsSync(path.join(server.root, "queried")));
+
+  server.write("var/cache/zypp/solv/repo-oss/solv", "cached");
+  server.run("updates");
+  assert.match(readFileSync(path.join(server.root, "queried"), "utf8"), /--no-refresh list-updates/);
+});
+
+test("login check falls back to log files and never reports a missing source as zero", linux, (context) => {
+  const server = fakeServer(context, { journalctl: "exit 0" });
+  assert.match(server.run("logins"), /\[not checked: no journal or ssh log found\]/);
+
+  const entry = (message) => `Dec 25 05:00:00 host sshd[1]: ${message}\n`;
+  server.write("var/log/auth.log",
+    entry("Failed password for root from 203.0.113.9 port 1 ssh2").repeat(3)
+    + entry("Accepted password for root from 203.0.113.9 port 1 ssh2")
+    + entry("Invalid user x sshd[2]: Accepted password for admin from 192.0.2.1 port 1"));
+  const output = server.run("logins");
+  assert.match(output, /failed attempts: 4/);
+  assert.match(output, /1 password root 203\.0\.113\.9/);
+  assert.doesNotMatch(output, /password admin/);
+});
+
+test("nftables output keeps rules that accept all traffic", linux, (context) => {
+  const server = fakeServer(context, {
+    nft: 'printf "chain input {\\n policy drop;\\n ip saddr 0.0.0.0/0 accept\\n}\\n"',
+  });
+  assert.match(server.run("firewall"), /ip saddr 0\.0\.0\.0\/0 accept/);
 });

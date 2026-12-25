@@ -6,13 +6,15 @@
 
 - Refresh package lists.
 - Enable automatic security updates without automatic reboot.
-- Correct file modes on a confirmed finding, after recording the old mode.
-- Add or correct a fail2ban jail, with the user's address in `ignoreip`.
+- Correct a file mode, but only after you confirm which accounts and services read
+  the file and that they keep access. Record the old mode first.
 
 **Guarded:** needs approval for that exact change.
 
 - Any change to SSH, sudo, accounts, keys, passwords, or network settings.
 - Turning on a firewall or changing its rules.
+- Adding or changing a fail2ban jail; it can ban users and deployment servers.
+- Any file mode change when you do not know what reads the file.
 - Installing package upgrades; they can restart services.
 - Rebooting, or restarting a database, container, or public service.
 - Changing which address or port a service uses.
@@ -86,8 +88,21 @@ works.
 1. List the ports that must stay reachable from the `ports` section, including
    the **real** SSH port, IPv6, VPN, and UDP services. Confirm the list.
 2. Use the firewall tool that is already in place. Never run two together.
-3. Start the rollback, then allow SSH before enabling anything. For `ufw`, the
-   undo command is `ufw --force disable`:
+3. Start the rollback, then allow SSH before enabling anything. For `ufw`, check
+   `ufw status` first, because the undo command depends on it.
+
+   **Inactive before:** the undo command is `ufw --force disable`.
+
+   **Active before:** never use `disable` as the undo; it removes all protection.
+   Back up the current rules, then use the restore line as the undo command:
+
+   ```sh
+   cp -a /etc/ufw/user.rules /etc/ufw/user6.rules /etc/default/ufw BACKUP_FOLDER/
+   # Undo command
+   cd BACKUP_FOLDER && cp -a user.rules user6.rules /etc/ufw/ && cp -a ufw /etc/default/ufw && ufw reload
+   ```
+
+   Then apply the rules:
 
    ```sh
    ufw allow SSH_PORT/tcp
@@ -151,7 +166,8 @@ without authentication, treat its data and credentials as possibly exposed.
 
 ## Fail2ban
 
-Put local settings in `/etc/fail2ban/jail.d/server-audit.local`:
+Ask which addresses must never be banned, such as the user's own address and
+deployment servers. Put local settings in `/etc/fail2ban/jail.d/server-audit.local`:
 
 ```ini
 [sshd]

@@ -65,6 +65,8 @@ a finding and what commonly causes a wrong one.
 
 - Failed logins are normal on any public server. They matter when password login
   is enabled, or when a success follows many failures from the same address.
+- Check the source and its oldest entry. A journal that is cleared at reboot covers
+  only the time since then. `[not checked]` means unknown, not zero.
 - Review accepted logins. Any `password` method, unknown address, or unexpected
   user deserves a question.
 - With key-only SSH, missing fail2ban is Low. With password login, it is High.
@@ -86,6 +88,7 @@ a finding and what commonly causes a wrong one.
 - When the output says that package ownership was not checked, the list contains
   every setuid file, including normal ones such as `sudo`. It is not evidence of
   a compromise. Verify unfamiliar files one at a time.
+- Report every filesystem that was not searched as a coverage gap.
 - An unowned setuid file in a normal program folder may come from a manual
   install. An unowned setuid shell, or one in `/tmp` or a home folder, is a
   sign of compromise.

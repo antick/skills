@@ -8,9 +8,13 @@
 # Sections: system ssh accounts firewall ports containers updates bans logins
 #           services resources files kernel jobs certs
 #
-# Prints evidence, not verdicts. Writes no files, changes no settings, and
-# contacts no external service. Secret values are never printed, only paths,
-# names, and counts. Without root, root-only checks are marked "not checked".
+# Prints evidence, not verdicts. Changes no settings and contacts no external
+# service. Package tools such as dnf may still update their own logs and caches.
+# Secret values are never printed, only paths, names, and counts. Without root,
+# root-only checks are marked "not checked".
+#
+# Tests set SERVER_AUDIT_ROOT to read mounts, logs, and package databases from
+# another folder.
 
 ALL="system ssh accounts firewall ports containers updates bans logins services resources files kernel jobs certs"
 MAX_LINES=80
@@ -19,7 +23,8 @@ LIMIT=40
 PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin"
 LC_ALL=C
 SYSTEMD_PAGER=
-export PATH LC_ALL SYSTEMD_PAGER
+ROOT=${SERVER_AUDIT_ROOT:-}
+export PATH LC_ALL SYSTEMD_PAGER ROOT
 
 # run LABEL SHELL_COMMAND: print bounded output and any failure status.
 # Stdin is closed so that commands cannot consume a script piped to "sh -s".
@@ -56,8 +61,8 @@ root() {
 # Print the package manager that owns this system. A package tool can be installed
 # on a foreign distribution, so check for its database as well as its command.
 package_manager() {
-  if [ -s /var/lib/dpkg/status ] && command -v apt-get >/dev/null 2>&1; then echo apt
-  elif [ -d /var/lib/pacman/local ] && command -v pacman >/dev/null 2>&1; then echo pacman
+  if [ -s "$ROOT/var/lib/dpkg/status" ] && command -v apt-get >/dev/null 2>&1; then echo apt
+  elif [ -d "$ROOT/var/lib/pacman/local" ] && command -v pacman >/dev/null 2>&1; then echo pacman
   elif command -v apk >/dev/null 2>&1; then echo apk
   elif command -v zypper >/dev/null 2>&1; then echo zypper
   elif command -v dnf >/dev/null 2>&1; then echo dnf
@@ -93,11 +98,13 @@ section_accounts() {
 }
 
 section_firewall() {
+  MAX_LINES=300
   root ufw "ufw" "ufw status verbose"
   root firewall-cmd "firewalld" "firewall-cmd --state && firewall-cmd --list-all-zones | grep -vE '^[[:space:]]*(icmp|source-ports|protocols|forward)'"
-  root nft "nftables chains and policies" "nft list ruleset | grep -E '^[[:space:]]*(table|chain|type)|dport|policy|drop|reject'"
+  root nft "nftables ruleset (set contents omitted when supported)" "nft -t list ruleset 2>/dev/null || nft list ruleset"
   root iptables "iptables IPv4 filter (ufw internal chains omitted)" "iptables -S | grep -vE '^-[AN] ufw6?-(before|after|reject|track|logging|skip|not)'"
   root ip6tables "iptables IPv6 filter (ufw internal chains omitted)" "ip6tables -S | grep -vE '^-[AN] ufw6?-(before|after|reject|track|logging|skip|not)'"
+  MAX_LINES=80
 }
 
 section_ports() {
@@ -134,12 +141,12 @@ section_updates() {
     need needs-restarting "reboot required (exit 1 means yes)" "needs-restarting -r"
   elif [ "$manager" = zypper ]; then
     # Even with --no-refresh, zypper downloads metadata for an uncached repository.
-    uncached=$(awk '/^\[/ {alias=substr($0, 2, length($0) - 2)} /^enabled=1/ {print alias}' /etc/zypp/repos.d/*.repo 2>/dev/null |
-      while read -r alias; do [ -s "/var/cache/zypp/solv/$alias/solv" ] || echo "$alias"; done)
+    uncached=$(awk '/^\[/ {alias=substr($0, 2, length($0) - 2)} /^enabled=1/ {print alias}' "$ROOT"/etc/zypp/repos.d/*.repo 2>/dev/null |
+      while read -r alias; do [ -s "$ROOT/var/cache/zypp/solv/$alias/solv" ] || echo "$alias"; done)
     if [ -n "$uncached" ]; then
       printf '\n-- pending updates\n[not checked: no cached metadata for: %s]\n' "$(echo $uncached)"
     else
-      run "package list age (old lists hide pending updates)" "stat -c '%y %n' /var/cache/zypp/solv/*/solv"
+      run "package list age (old lists hide pending updates)" "stat -c '%y %n' $ROOT/var/cache/zypp/solv/*/solv"
       run "pending updates from cached metadata" "zypper --non-interactive --no-refresh list-updates"
       run "pending security patches from cached metadata" "zypper --non-interactive --no-refresh list-patches --category security"
     fi
@@ -162,9 +169,30 @@ section_bans() {
   need systemctl "ban services" "systemctl is-active fail2ban crowdsec crowdsec-firewall-bouncer sshguard"
 }
 
+# Read sshd log lines on stdin; print the failure count and the accepted logins.
+# The prefix is anchored so that a crafted username cannot imitate a log entry.
+SSH_LOG_SUMMARY='
+  lines=$(grep -E "^[^]]*sshd(-session)?\[[0-9]+\]: (Accepted|Failed|Invalid user)")
+  echo "failed attempts: $(printf "%s\n" "$lines" | grep -cE "\]: (Failed|Invalid user)")"
+  echo "accepted logins (count, method, user, source):"
+  printf "%s\n" "$lines" | sed -nE "s/^[^]]*\]: Accepted ([^ ]+) for ([^ ]+) from ([^ ]+).*/\1 \2 \3/p" | sort | uniq -c | sort -rn'
+
 section_logins() {
-  root journalctl "failed ssh attempts, last 24h (count)" "journalctl -q --since -24h -t sshd -t sshd-session | grep -cE 'Failed (password|publickey)|Invalid user' || true"
-  root journalctl "accepted ssh logins, last 7d (count, method, user, source)" "journalctl -q --since -7d -t sshd -t sshd-session | sed -nE 's/.*Accepted ([^ ]+) for ([^ ]+) from ([^ ]+).*/\1 \2 \3/p' | sort | uniq -c | sort -rn"
+  if [ "$(id -u)" -ne 0 ]; then
+    printf '\n-- ssh logins\n[not checked: needs root]\n'
+  else
+    found=0
+    if command -v journalctl >/dev/null 2>&1 && [ -n "$(journalctl -q -n 1 2>/dev/null)" ]; then
+      found=1
+      run "ssh logins in the journal, last 7d (nothing exists before the oldest entry)" "echo \"oldest entry: \$(journalctl -q -o short-iso 2>/dev/null | head -n 1 | cut -d ' ' -f 1)\"; journalctl -q --since -7d -t sshd -t sshd-session | { $SSH_LOG_SUMMARY; }"
+    fi
+    for log in "$ROOT/var/log/auth.log" "$ROOT/var/log/secure" "$ROOT/var/log/messages"; do
+      grep -qsE 'sshd(-session)?\[' "$log" || continue
+      found=1
+      run "ssh logins in $log (whole file; rotated logs not read)" "echo \"oldest entry: \$(head -n 1 '$log' | cut -c 1-15)\"; { $SSH_LOG_SUMMARY; } < '$log'"
+    done
+    [ "$found" -eq 1 ] || printf '\n-- ssh logins\n[not checked: no journal or ssh log found]\n'
+  fi
   need who "current sessions" "who"
 }
 
@@ -181,6 +209,30 @@ section_resources() {
   root journalctl "out-of-memory kills, last 7d" "journalctl -q -k --since -7d | grep -iE 'out of memory|oom-kill' | tail -5"
 }
 
+# Sort mounted folders into SEARCHED (local filesystems) and SKIPPED. Virtual
+# filesystems that cannot hold programs are left out of both lists.
+list_mounts() {
+  SEARCHED=
+  SKIPPED=
+  while read -r _ mount type _; do
+    mount=$(printf '%b' "$mount")
+    [ -d "$mount" ] || continue
+    case $mount in
+      /proc/*|/sys/*|/snap/*|/var/lib/docker/*|/var/lib/containerd/*|/var/lib/containers/*|/run/containerd/*|/run/docker/*) continue ;;
+    esac
+    [ "$mount" != / ] || type=root
+    case $type in
+      root|ext2|ext3|ext4|xfs|btrfs|zfs|f2fs|jfs|reiserfs|bcachefs|tmpfs|ramfs)
+        SEARCHED="$SEARCHED$mount
+" ;;
+      proc|sysfs|devtmpfs|devpts|cgroup|cgroup2|mqueue|hugetlbfs|debugfs|tracefs|securityfs|pstore|bpf|configfs|fusectl|binfmt_misc|autofs|nsfs|efivarfs|rpc_pipefs|selinuxfs) ;;
+      *) SKIPPED="$SKIPPED$mount ($type)
+" ;;
+    esac
+  done < "$ROOT/proc/mounts"
+  export SEARCHED SKIPPED
+}
+
 section_files() {
   run "sensitive file modes" "stat -c '%a %U:%G %n' /etc/passwd /etc/shadow /etc/sudoers /etc/ssh/ssh_host_*_key"
   case $(package_manager) in
@@ -192,16 +244,23 @@ section_files() {
   esac
   label="setuid or setgid files not owned by a package"
   [ -n "$owner" ] || label="all setuid or setgid files [package ownership not checked: unsupported package manager]"
+  list_mounts
+  run "filesystems searched for setuid files" 'printf "%s" "$SEARCHED"'
+  run "filesystems NOT searched for setuid files" 'printf "%s" "$SKIPPED"'
+  LIMIT=120
   # Merged-/usr systems can register a file under its path without /usr.
-  root find "$label" "owner='$owner'; "'find / -xdev \( -path /proc -o -path /sys -o -path /var/lib/docker -o -path /var/lib/containerd -o -path /var/lib/containers -o -path /snap \) -prune -o -type f \( -perm -4000 -o -perm -2000 \) -print | while read -r file; do
+  root find "$label" "owner='$owner'; "'printf "%s" "$SEARCHED" | while read -r mount; do
+    find "$mount" -xdev \( -path /proc -o -path /sys -o -path /var/lib/docker -o -path /var/lib/containerd -o -path /var/lib/containers -o -path /snap \) -prune -o -type f \( -perm -4000 -o -perm -2000 \) -print
+  done | while read -r file; do
     if [ -n "$owner" ]; then
       $owner "$file" >/dev/null 2>&1 && continue
       [ "$file" != "${file#/usr}" ] && $owner "${file#/usr}" >/dev/null 2>&1 && continue
     fi
     ls -l "$file"
   done; true'
-  root find "world-writable system and service files" "find /etc /usr/local /opt /srv /var/www /root -xdev -type f -perm -0002 2>/dev/null; true"
-  root find "secret-like files readable by every user (paths only)" "find /home /opt /srv /var/www -xdev -maxdepth 6 -type f \\( -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name '*.key' -o -name 'id_rsa' -o -name 'id_ed25519' \\) -perm -0004 -not -path '*/node_modules/*' 2>/dev/null; true"
+  LIMIT=40
+  root find "world-writable system and service files (nested mounts not searched)" "find /etc /usr/local /opt /srv /var/www /root -xdev -type f -perm -0002 2>/dev/null; true"
+  root find "secret-like files readable by every user (paths only; nested mounts not searched)" "find /home /opt /srv /var/www -xdev -maxdepth 6 -type f \\( -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name '*.key' -o -name 'id_rsa' -o -name 'id_ed25519' \\) -perm -0004 -not -path '*/node_modules/*' 2>/dev/null; true"
 }
 
 section_kernel() {

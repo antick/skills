@@ -41,6 +41,17 @@ scanner is not by itself a defect. Keep verification gaps separate from findings
 - Check idempotency key ownership, request binding, replay, expiry, simultaneous
   requests, and retries after a committed change. Look for duplicate side effects
   and responses that disclose another caller's result.
+- Where a duplicate can cause real harm, also report:
+  - a key that changes on each retry of the same action;
+  - a key that is checked and then saved with no atomic claim, or claimed only
+    after the side effect. An early lookup that returns a saved result is fine
+    when a unique constraint or equivalent still decides which request proceeds;
+  - a crash that leaves a claimed key blocking every later retry;
+  - a retry that loses the original result, or a reused key that silently accepts
+    different data;
+  - keys held in one process's memory, or expiring before clients stop retrying;
+  - an external charge or message retried without the provider's own key when it
+    supports one.
 - Check list bounds, filter validation, stable pagination, and compatibility with
   existing callers when contracts or versions change.
 

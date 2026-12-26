@@ -114,6 +114,8 @@ Check this on every pull request review and re-review, using live data.
    accessibility where relevant. Use [references/checklist.md](references/checklist.md).
    When the change touches React or React Native code, also apply
    [references/react-effect-cleanup.md](references/react-effect-cleanup.md).
+   For React web code, also apply
+   [references/react-component-resilience.md](references/react-component-resilience.md).
 4. **Check code health.** Apply every category in
    [references/code-health.md](references/code-health.md), including
    unnecessary complexity, to every change.

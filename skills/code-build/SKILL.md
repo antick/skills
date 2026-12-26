@@ -113,6 +113,11 @@ listeners, timers, subscriptions, or requests, read and apply
 [React effect cleanup](references/react-effect-cleanup.md) so every started
 resource is released on unmount.
 
+For React web code that adds or changes components, providers, or hooks, read and
+apply the sections of
+[React component resilience](references/react-component-resilience.md) that match
+how the project renders.
+
 Before writing UI code for a new screen, dialog, form, panel, or table action,
 name the existing screen whose pattern you are copying. When no existing screen
 fits, write a short layout sketch (entry point, overlays, and the actions shown

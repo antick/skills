@@ -16,7 +16,9 @@ for implementation guidance. Do not claim ASVS compliance from a partial review.
   deserialization, file paths, archives, uploads, and outbound requests.
   Follow transformations and framework protections before calling a sink unsafe.
 - Sensitive state: secret storage, encryption and key handling, personal data
-  in logs or responses, browser persistence, and error handling.
+  in logs or responses, browser persistence, and error handling. With React
+  Server Components, inspect props passed to client components: every field is
+  sent to the browser, even when it is never displayed.
 - Abuse and business logic: replay, webhook authenticity, payment or entitlement
   decisions, race conditions, and resource exhaustion on meaningful exposed paths.
 - Platform boundaries: browser origin and message validation, extension

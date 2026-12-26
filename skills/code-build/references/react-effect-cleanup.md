@@ -52,6 +52,14 @@ the state update when it is set. When the project uses a data library, prefer it
 cancellation support, such as forwarding the `signal` that TanStack Query passes
 to `queryFn`, over a hand-written effect.
 
+## Hidden content
+
+`<Activity>` runs effect cleanups when it hides its children but keeps their DOM.
+A `<style>` element that sets global rules stays applied, and media keeps playing.
+Undo such DOM effects in a `useLayoutEffect` cleanup, for example by setting the
+style element's `media` to `not all` or pausing the video, and restore them in the
+effect body. A layout effect runs its cleanup as soon as the content is hidden.
+
 ## Working rules
 
 - Define the handler inside the effect, or keep a stable reference, so cleanup

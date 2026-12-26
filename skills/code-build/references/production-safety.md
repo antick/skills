@@ -50,6 +50,17 @@ feature does not require adding every subsystem in this guide.
 - Scope idempotency keys to the caller and operation, bind them to the request,
   and define replay, expiry, simultaneous requests, and failure behavior. A retry
   after a committed change must not repeat its side effects.
+- When an operation uses idempotency keys:
+  - Have the client create one key per intended action and reuse it for every
+    retry. A client that never receives a server-issued key cannot retry safely.
+  - Claim the key atomically, such as with a unique constraint, before any side
+    effect. Commit the claim and the change in one transaction where possible;
+    otherwise define how a claim left by a crash is recovered.
+  - Return the original result for a completed retry, reject the same key with
+    different data, and give a duplicate of a running request a clear response.
+  - Store keys durably, shared by all instances, for longer than clients retry.
+  - Pass a stable key to external providers that support one. A local rollback
+    cannot undo an external charge or message.
 - Bound list sizes and validate filters and sorting. Use stable pagination for
   the expected data and access pattern. Preserve existing API compatibility and
   document version or deprecation changes when contracts change.

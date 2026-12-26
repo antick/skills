@@ -32,7 +32,8 @@ condition that only a future use could meet is not a finding.
 
 These are not findings:
 
-- A browser API used only in an effect or event handler.
+- A browser API used only in an effect or event handler, unless it causes a visible
+  flash covered by the hydration row.
 - A portal that renders into the same document and uses the global `window`.
 - A fixed ID on an element that can appear only once.
 - `useMemo` used only for speed.

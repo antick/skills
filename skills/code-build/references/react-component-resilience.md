@@ -65,12 +65,22 @@ document, not from the global `window`. When the component supports this, use
 and focus. A portal within the same document does not need this. Release these
 listeners as described in [React effect cleanup](react-effect-cleanup.md).
 
+## Hidden content
+
+When a component can be inside `<Activity>`, global `<style>` rules and playing
+media can stay active while it is hidden, even if the component has no effect.
+Apply the hidden content section of [React effect cleanup](react-effect-cleanup.md).
+
 ## State that must persist
 
 Use `useMemo` only to save work. React can discard a memoized value, so code must
-stay correct when it is recalculated. Keep random values, generated IDs, and
-anything that must survive in state, with a lazy initializer. When server
-rendered, a random initial value must also match on both sides.
+stay correct when it is recalculated. Keep random values and anything else that
+must survive in state. Use `useId()` for DOM IDs.
+
+A lazy state initializer suits a random value only when the component is not
+server rendered. Otherwise it runs once on the server and again in the browser,
+and the two values differ. Generate the value on the server and pass it as a prop,
+or set it in an effect after mount.
 
 ## View transitions
 
@@ -86,4 +96,6 @@ Test the conditions that apply:
 - Render two copies on one page and operate each one.
 - Search the page source and Server Component response for fields that must stay
   on the server.
+- Render the component inside `<Activity>`, both starting hidden and hidden after
+  being visible, and check that its styles and media are inactive.
 - Open the component in the iframe or pop-out window and use its shortcuts.

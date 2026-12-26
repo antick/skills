@@ -15,7 +15,7 @@ version. Skip every row whose condition the app does not meet.
 | Server Components | A client component receives a secret or private field, even one it never displays |
 | Server Components | Several components repeat the same expensive read in one request without `cache()` or framework deduplication |
 | Iframe or pop-out window | Listeners use the global `window` while the component renders in another document |
-| `<Activity>` | Hidden content leaves a global style, playing media, or another DOM effect active |
+| `<Activity>` | Hidden content leaves a global style, playing media, or another DOM effect active. Check content that starts hidden too: its effects have not run, so a cleanup cannot help |
 | `useMemo` | Behavior breaks, not just slows down, when the value is recalculated |
 
 ## Severity and evidence

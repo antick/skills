@@ -51,8 +51,10 @@ feature does not require adding every subsystem in this guide.
   and define replay, expiry, simultaneous requests, and failure behavior. A retry
   after a committed change must not repeat its side effects.
 - When an operation uses idempotency keys:
-  - Have the client create one key per intended action and reuse it for every
-    retry. A client that never receives a server-issued key cannot retry safely.
+  - Make sure the client holds one key per intended action before it sends the
+    operation, and reuses it for every retry. Prefer a key the client creates. A
+    key the server issues in a separate earlier step also works; one returned only
+    with the operation's result does not, because that response can be lost.
   - Claim the key atomically, such as with a unique constraint, before any side
     effect. Commit the claim and the change in one transaction where possible;
     otherwise define how a claim left by a crash is recovered.

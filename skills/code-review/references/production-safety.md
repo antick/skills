@@ -43,8 +43,9 @@ scanner is not by itself a defect. Keep verification gaps separate from findings
   and responses that disclose another caller's result.
 - Where a duplicate can cause real harm, also report:
   - a key that changes on each retry of the same action;
-  - a key checked or saved separately from its atomic claim, or claimed only
-    after the side effect;
+  - a key that is checked and then saved with no atomic claim, or claimed only
+    after the side effect. An early lookup that returns a saved result is fine
+    when a unique constraint or equivalent still decides which request proceeds;
   - a crash that leaves a claimed key blocking every later retry;
   - a retry that loses the original result, or a reused key that silently accepts
     different data;

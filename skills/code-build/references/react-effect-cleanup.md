@@ -60,6 +60,13 @@ Undo such DOM effects in a `useLayoutEffect` cleanup, for example by setting the
 style element's `media` to `not all` or pausing the video, and restore them in the
 effect body. A layout effect runs its cleanup as soon as the content is hidden.
 
+Content that starts hidden has not run any effect, so it has no cleanup to undo
+the DOM effect. When that can happen, render the effect switched off, such as
+`media="not all"` or a video without `autoPlay`, and switch it on in the layout
+effect. Server-rendered visible content then stays without it until that effect
+runs; when this causes a flash, choose the initial value from the same state that
+sets the `<Activity>` mode.
+
 ## Working rules
 
 - Define the handler inside the effect, or keep a stable reference, so cleanup

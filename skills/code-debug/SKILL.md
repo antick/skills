@@ -55,6 +55,22 @@ Find out why something fails and report it. Do not implement the fix.
    when useful. Keep going until one cause explains every observation or the
    remaining uncertainty is clear.
 
+## Memory symptoms
+
+Separate dataset size from elapsed use. With the same live data, compare
+repeated open, use and close cycles after warm-up at equivalent garbage
+collection points. Then vary data size with the interaction held constant.
+Use available profiles within the read-only boundaries above.
+
+- **Leak:** trace references to objects that should have been released after
+  cleanup. A rising process memory graph alone is insufficient.
+- **Bloat:** a stable live set costs too much per item. Compare raw records
+  with wrappers, captured state and eagerly created children.
+- **Churn:** retained memory settles but allocation spikes and collection
+  pauses coincide with slow interactions. Locate the allocating call sites.
+- **Cache growth:** compare repeated keys with distinct keys and check whether
+  entries expire or evict as designed. Account for normal warm-up.
+
 ## Report
 
 Start with the observed symptom and its affected scope, then:

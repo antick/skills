@@ -82,7 +82,7 @@ install globally, so you get dozens of errors.
 | [code-security](skills/code-security/SKILL.md) | Audit security; fix vulnerabilities and harden supply chains when asked |
 | [app-pentest](skills/app-pentest/SKILL.md) | Penetration-test the current app and reproduce exploitable vulnerabilities |
 | [database-audit](skills/database-audit/SKILL.md) | Audit schemas, migrations, queries, indexes, and access. Read-only. |
-| [performance-audit](skills/performance-audit/SKILL.md) | Find queries, jobs, and polling that slow down as data grows. Read-only. |
+| [performance-audit](skills/performance-audit/SKILL.md) | Find scaling problems in queries, jobs, polling, and client memory use. Read-only. |
 | [github-actions-security-audit](skills/github-actions-security-audit/SKILL.md) | Audit GitHub Actions and CI security across every repo of an account. Read-only. |
 | [github-actions-lock](skills/github-actions-lock/SKILL.md) | Set up and maintain GitHub Actions lockfiles with CI verification |
 | [soc2-readiness](skills/soc2-readiness/SKILL.md) | Assess SOC 2 readiness and report gaps and missing evidence in chat. Read-only. |

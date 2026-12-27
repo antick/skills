@@ -198,14 +198,21 @@ For each third-party action, check upstream health:
    required reviewers. Deploys verify the commit is on the default branch.
 7. **Cache and artifact poisoning.** Release and deploy jobs do not restore
    caches written by less-trusted jobs (`cache:`, `package-manager-cache`,
-   setup-bun's cache, `actions/cache`). PR caches cannot reach the default
-   branch, so rate this low unless untrusted code runs on the default branch.
+   setup-bun's cache, `actions/cache`). Include implicit setup caches and
+   post-job saves. Trace the writer's ref, key, version and restore prefixes to
+   the consumer and identify what it executes or ships. A `pull_request` merge
+   ref cache is isolated from main. A base-context job running PR code can
+   have a different scope. Check cache access separately from `permissions`.
    Where supported, release jobs set `cache-mode: none` and untrusted jobs
    `read`; an explicit `write` or `write-only` on a low-trust trigger
    (`pull_request_target`, `issue_comment`, or a `workflow_run` chain started
    by a fork PR) overrides GitHub's read-only default and is a finding. Judge
    a `workflow_run` by the event that started its chain: one that follows a
-   trusted `push` keeps read-write caching. Artifacts consumed across `workflow_run`
+   trusted `push` defaults to read-write caching. Follow reusable workflows
+   through every call. A called workflow can request writes under an implicit
+   read default. An explicit caller limit caps access and a request exceeding
+   it fails validation. Check the host's [cache rules](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching).
+   Artifacts consumed across `workflow_run`
    are downloaded by the triggering run ID (not by name), verified for origin,
    extracted with path-traversal protection, and never executed.
 8. **Self-hosted runners.** None on public repos. If present, single-job
@@ -219,7 +226,9 @@ For each third-party action, check upstream health:
 10. **Branch protection and CODEOWNERS.** Default branch protected (block
     force-push and deletion, required checks, reviews where there is more than
     one maintainer) on every repo that deploys from it; tag rulesets for
-    release tags; CODEOWNERS covering `.github/`.
+    release tags. Recommend zizmor as a required PR check. Verify rules actually
+    require code owner approval for changes to `.github/` where supported,
+    including the ownership file itself. Check bypasses and review availability.
 11. **Dangerous inputs and downloads.** No `curl | bash`, no unpinned tool
     installs (`@latest`), downloads verified by checksum or signature,
     container and service images pinned by digest. Actions that download a
@@ -248,6 +257,10 @@ For each third-party action, check upstream health:
 | High | One upstream compromise or a routine event puts production, signing or write credentials in reach (mutable, uncovered third-party ref in a secrets job, production secret beside dependency install scripts, write token given to an unmaintained action). |
 | Medium | Needs one more failure such as a stolen maintainer credential or a branch push, or weakens a key control (repo-level deploy secrets, no tag protection on signed releases, write-by-default token). |
 | Low | Hardening and hygiene (persisted read-only token, missing explicit `permissions` with a read default, cache restore in release jobs, dead secrets, unpinned service images). |
+
+Rate a confirmed outsider-controlled cache path to code execution in a
+publisher or modification of shipped bytes Critical, even across separate runs.
+A cache restore alone is Low. Record missing evidence for uncertain paths.
 
 Raise one level when the repo is public and the path is outsider-reachable.
 Lower one level when only the sole owner can trigger it and no secret is

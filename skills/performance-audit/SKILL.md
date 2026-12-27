@@ -1,19 +1,20 @@
 ---
 name: performance-audit
-description: Find reads, background jobs, polling, and scripts whose cost grows with table size instead of with the page shown, a fixed cap, or the work actually due; prove each finding with code, indexes, policies, and query plans on synthetic volume; and report ranked fixes. Use when asked whether something will get slow as data grows, for a scalability or query-growth audit, or to check a change for unbounded reads. Read-only; fixes use code-build and a single reported slowdown uses code-debug.
+description: Audit how queries, jobs, polling, scripts, and client memory scale with data size. Use for scalability audits, unbounded reads, or large collections that retain too much memory. Verify with query plans or memory profiles on synthetic workloads and rank fixes. Read-only. Use code-build for fixes and code-debug for a single reported slowdown.
 ---
 
 # Performance Audit
 
 Find work whose cost keeps growing as the data grows, prove it, and rank the
-fixes by how often the work runs times how fast its input grows.
+fixes by impact and frequency. Follow the client or database path as relevant.
+For a client-only audit, start with the collection and skip database checks.
 
 ## Boundaries
 
 - Read-only. Do not edit code, create migrations or indexes, file issues, or
   change data unless the user separately asks; fixes then go through `code-build`
   and the repository's approval rules.
-- Measure only on a local or disposable database that mirrors production schema,
+- Measure database work only on a local or disposable database that mirrors production schema,
   policies, and roles. Load synthetic rows only inside `BEGIN … ROLLBACK`. Never
   write to shared, staging, or production environments.
 - Remote evidence, such as query statistics or slow-query logs, is read-only and
@@ -37,7 +38,7 @@ fixes by how often the work runs times how fast its input grows.
 ## 2. Hunt the patterns
 
 Search the API, background jobs, scripts, client code, and migrations. For each
-hit, read the full query and every caller before calling it a finding.
+hit, trace the relevant code and callers before calling it a finding.
 
 - **Exact totals on lists:** `count(*)` beside a page. Bound it with a capped
   count (count up to a limit and report "N+") or drop the total.
@@ -61,6 +62,10 @@ hit, read the full query and every caller before calling it a finding.
 - **Per-row loops in transactions:** one statement or audit call per row inside a
   locked transaction, and N+1 queries in request handlers. Prefer set-based
   statements and batched inserts.
+- **Client collections:** count records fetched, processed, retained and rendered
+  separately. A virtualized view can show 20 rows while holding models for every
+  record. Trace eager child objects, per-item closures, duplicate metadata and
+  caches. Check whether paging actually releases earlier pages.
 - **Client amplification:** effects whose dependencies restart an interval or
   refetch on every state change, and duplicate concurrent requests.
 - **Bulk scripts:** staging tables queried before `ANALYZE`; updates that rewrite
@@ -74,6 +79,23 @@ statistics or schema commands (MySQL's `ANALYZE TABLE` does), so check that the
 rollback still holds there.
 
 ## 3. Prove each candidate
+
+### Client memory
+
+Use bounded local synthetic data and a production build when available. Keep
+the viewport and features fixed while varying record count, then vary width or
+children per record separately. Compare small, typical and large cases within
+device limits. In fresh sessions, wait for readiness and record retained heap,
+live object counts and rendered elements before and after the same interaction.
+Use comparable garbage collection points and repeat noisy samples. Keep heap
+snapshots private.
+
+Trace which references keep objects alive. Compare extra retained bytes per
+additional record with the raw data alone where feasible. Report measured
+growth separately from static estimates. A large live dataset alone does not
+prove a leak or avoidable overhead.
+
+### Database work
 
 1. Confirm the indexes (`pg_indexes`), policies (`pg_policies`), and grants the
    query meets. A partial index is used only when the planner can prove the
@@ -98,7 +120,8 @@ and never on statements with side effects outside the rolled-back transaction.
 
 ## 4. Rank
 
-Order by frequency times growth: per-tab polling, then list pages, frequent jobs,
+Prioritize a demonstrated memory limit or crash even on an infrequent path.
+Otherwise order by frequency times growth: per-tab polling, then list pages, frequent jobs,
 daily jobs, then manual scripts. A correctness or cross-tenant data issue found on
 the way ranks above every performance item.
 
@@ -114,13 +137,13 @@ most severe first, with a blank line between labels:
 
 **Runs:** How often, and who or what triggers it.
 
-**Grows with:** The table and what drives its growth.
+**Grows with:** The dataset, dimensions and work that scale together.
 
-**Evidence:** Measured or static; plan shape; timings at each volume.
+**Evidence:** Measured or static. Give plans and timings or heap and object counts by size.
 
-**Fix:** Index, query change, cap, or batching, and the approvals it needs.
+**Fix:** Smallest justified change and any approvals it needs.
 
-**Regression test:** The behavior or plan shape to assert.
+**Regression test:** The behavior, memory budget or plan shape to verify.
 ```
 
 Finish with **Checked and fine** (with why each path is bounded), **Gaps**

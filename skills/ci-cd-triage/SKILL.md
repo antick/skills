@@ -27,6 +27,14 @@ permissions, credentials, service outages, cache behavior, artifact paths, and
 deployment configuration. Compare the last successful run only if differences
 in commit, event, environment, and matrix are accounted for.
 
+If shipped bytes differ unexpectedly or a privileged job consumed suspect
+cache entries, pause reproduction and retries. Preserve redacted logs, run IDs,
+cache keys and artifact digests. Trace writers, including setup actions and
+post-job saves, through reusable workflows to affected releases. Recommend
+isolating runners and pausing publication within authorization. Escalate for
+incident response before clearing caches, rotating credentials or rebuilding.
+Verify recovery on a clean runner without restoring suspect state.
+
 Reproduce the failing command with the locked toolchain and equivalent environment
 where feasible. Inspect scripts before execution; do not run deployment commands
 locally as a diagnostic shortcut. Compare cold versus warm caches, generated-file

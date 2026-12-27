@@ -1,5 +1,25 @@
 # GitHub release operations
 
+## Isolate release jobs
+
+Default to cache-free builds in every job that produces release artifacts or
+their inputs. Check implicit setup caches, post-job saves and reusable workflows.
+Allow a build cache only if all writers are trusted, its scope excludes untrusted
+writes and restored contents are verified against an independent trusted source
+before use. A digest computed after the build cannot detect poisoned inputs.
+
+For setup and routine releases, verify that installs, builds, tests and runtime
+smokes run without signing or publication authority. Use fresh runners for
+signing and publishing. Disable caches in both jobs, including implicit setup
+caches and post-job saves. Set `cache-mode: none` where supported.
+Keep project installs and build hooks out of privileged jobs. If packaging
+requires integrated signing, isolate that step with only signing credentials
+and keep publication separate.
+
+Before signing, verify the trusted build run, commit and artifact digest.
+Publish only the verified signed assets from that release. Reject mismatched
+digests and never run the app in the publisher.
+
 ## Set up the repeatable workflow
 
 Inspect the repository's existing release triggers and version source. Prefer its

@@ -16,9 +16,23 @@ mapping, overrides, native binary downloads, and commands fetching remote tools.
 Identify when untrusted package code runs beside credentials or write permissions.
 Inspect configuration with secret values redacted; never dump complete auth files.
 
-If compromise is suspected, stop executing affected packages. Preserve evidence,
-identify exposed jobs and credentials by name, and propose containment. Do not
-rotate tokens, delete caches/evidence, or test stolen credentials without approval.
+## Suspected compromise
+
+Stop executing suspect packages and rerunning affected jobs. Recommend immediate
+isolation of affected runners and suspension of publishing. Preserve redacted
+logs, run IDs, cache metadata, package digests and registry timestamps before
+cleanup. Obtain authorization for containment or account changes.
+
+Trace all releases sharing the runner, cache or publisher, including monorepo
+siblings. Compare registry contents with trusted builds without running suspect
+code. Record affected versions, the window from publication to removal, and
+downstream installs or deployments. Separate confirmed exposure from unknowns.
+
+Identify exposed credentials by name. Check incident advisories for destructive
+behavior triggered by revocation and coordinate prompt rotation from a clean
+host. Never test stolen credentials. Before resuming, close the entry point,
+rebuild from reviewed source on a fresh runner without restored caches, and
+verify package contents and publisher access.
 
 ## Apply controls that fit the toolchain
 
@@ -47,6 +61,19 @@ rotate tokens, delete caches/evidence, or test stolen credentials without approv
   hooks before even a pack dry run; packaging can execute code.
 
 ## Publishing, when in scope
+
+Build, test and pack without publishing authority.
+Default to cache-free builds in every job that produces release artifacts or
+their inputs. Check implicit setup caches, post-job saves and reusable workflows.
+Allow a build cache only if all writers are trusted, its scope excludes untrusted
+writes and restored contents are verified against an independent trusted source
+before use. A digest computed after the build cannot detect poisoned inputs.
+
+Use a fresh publisher with caching disabled, including automatic setup caches.
+Verify the trusted build run, commit, digest and contents of each tarball
+before publishing those exact bytes. Keep dependency installs, project hooks
+and repacking out of this job.
+Treat every step with OIDC access as privileged.
 
 Check supported trusted-publishing prerequisites, repository/workflow/environment
 identity, release refs, and provenance generation/verification. Prefer short-lived

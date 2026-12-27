@@ -52,6 +52,26 @@ elsewhere first. Skip stages the affected route does not use.
 - Memory: distinguish temporary allocation from retained growth using comparable
   lifecycle samples. Verify listeners, timers, subscriptions, and buffer disposal.
 
+### Large collections
+
+Benchmark a production build with small, typical and large synthetic inputs.
+Hold features, viewport and runtime constant. Start each sample in a fresh
+context, wait for readiness, then repeat the same scroll, page or edit sequence.
+Record processed and rendered counts, retained heap at comparable collection
+points, peak allocation and interaction latency. If supported, force garbage
+collection only in isolated profiling runs, outside timed interactions.
+
+If profiles show many copies of the same behavior, compare shared functions
+or prototype methods with per-instance closures, bound methods or arrow fields.
+Keep mutable state and caches local to each instance. Scope shared behavior to
+the owning configuration when plugins differ. For rarely used child objects,
+measure lazy creation against first-use latency and repeated access costs.
+
+Before moving methods, exercise detached calls, callback consumers, key
+enumeration and spread copies. A method using `this` can lose its receiver,
+and spread omits inherited methods. Preserve supported calls and instance
+isolation. Treat incompatible changes as migrations requiring explicit scope.
+
 ## Change one causal factor
 
 Protect affected behavior with existing tests and representative failure cases.

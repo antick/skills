@@ -22,7 +22,23 @@ Use the profiler appropriate to the actual runtime and installed tools. Follow
 the critical path: input, rendering/compute, I/O, storage, serialization, and
 external calls. Confirm which stage dominates before choosing a change.
 
-Common candidates need evidence:
+### React web
+
+When the cause is unclear, investigate in this order. Follow a trace that points
+elsewhere first. Skip stages the affected route does not use.
+
+1. Trace the interaction through loaders, server calls, and effects. Mark which
+   requests need earlier results or authorization and which merely start late.
+2. Inspect the production chunks loaded before the route becomes usable. Trace
+   large imports to their entry point. Measure first use too if deferring code.
+3. Count server reads per request after deduplication and measure serialized
+   data crossing into client components.
+4. Match network requests to cache keys and effect triggers. Profile React
+   commits and browser layout and paint during the same interaction.
+5. Inspect individual computations only when CPU samples show meaningful cost.
+   Compare the original user-facing metric even if the computation gets faster.
+
+### Common candidates across runtimes
 
 - Rendering: identify repeated work and actual rerender causes before memoization.
 - Bundles/startup: inspect shipped chunks, imports, initialization, and lazy-load

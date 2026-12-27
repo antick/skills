@@ -1,6 +1,6 @@
 ---
 name: performance-audit
-description: Audit how queries, jobs, polling, scripts, and client memory scale with data size. Use for scalability audits, unbounded reads, or large collections that retain too much memory. Verify with query plans or memory profiles on synthetic workloads and rank fixes. Read-only. Use code-build for fixes and code-debug for a single reported slowdown.
+description: Audit how queries, jobs, polling, scripts, and client memory scale with data size. Use for scalability audits, unbounded reads, or large collections that retain too much memory. Verify with query plans or memory profiles on synthetic workloads and rank fixes. Read-only. Use responsiveness-audit for delays across user workflows, code-build for fixes and code-debug for a single reported slowdown.
 ---
 
 # Performance Audit

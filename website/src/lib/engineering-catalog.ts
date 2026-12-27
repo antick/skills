@@ -176,6 +176,14 @@ export const engineeringDetails = {
     steps: ["Record installed skills and their sources", "Run the update and list new and removed skills", "Install or remove only what you confirm"],
     mode: "Explicit invocation; asks before adding or removing",
   },
+  "responsiveness-audit": {
+    category: "Fast today, fast at scale",
+    heading: "Find where users wait.\nSee what blocks the next action.",
+    description: "Trace startup, navigation and everyday edits. Separate visible feedback from the moment users can keep working and the server confirms a change.",
+    prompt: "$responsiveness-audit Trace common workflows and rank the delays that keep users waiting.",
+    steps: ["Choose frequent tasks", "Trace feedback and the next usable action", "Rank avoidable waits and suggest regression checks"],
+    mode: "Reports without changing files",
+  },
   "performance-audit": {
     category: "Fast today, fast at scale",
     heading: "Find what grows.\nFix it before it's slow.",

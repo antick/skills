@@ -15,6 +15,7 @@ is listed.
 | `code-audit` | Rank repository-wide opportunities to remove complexity |
 | `code-hardening` | Run all 20 codebase hardening checks with evidence and explicit coverage |
 | `performance-audit` | Find scaling problems in queries, jobs, polling, and client memory use |
+| `responsiveness-audit` | Find avoidable waits in startup, navigation and everyday interactions |
 | `test-suite-hardening` | Fix flaky tests, strengthen coverage, and prove changes with real regressions |
 | `ci-cd-triage` | Diagnose and repair failing builds and pipelines |
 | `accessibility-audit` | Find accessibility barriers and fix them when requested |

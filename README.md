@@ -1,6 +1,6 @@
 # Antick Skills
 
-50 skills for AI coding agents: building, debugging, code review and pull
+51 skills for AI coding agents: building, debugging, code review and pull
 requests, refactoring, dependency upgrades, security, database and performance
 audits, tests and CI, releases, documentation, workstation upkeep, and clear writing.
 
@@ -83,6 +83,7 @@ install globally, so you get dozens of errors.
 | [app-pentest](skills/app-pentest/SKILL.md) | Penetration-test the current app and reproduce exploitable vulnerabilities |
 | [database-audit](skills/database-audit/SKILL.md) | Audit schemas, migrations, queries, indexes, and access. Read-only. |
 | [performance-audit](skills/performance-audit/SKILL.md) | Find scaling problems in queries, jobs, polling, and client memory use. Read-only. |
+| [responsiveness-audit](skills/responsiveness-audit/SKILL.md) | Find avoidable waits in startup, navigation and everyday interactions. Read-only. |
 | [github-actions-security-audit](skills/github-actions-security-audit/SKILL.md) | Audit GitHub Actions and CI security across every repo of an account. Read-only. |
 | [github-actions-lock](skills/github-actions-lock/SKILL.md) | Set up and maintain GitHub Actions lockfiles with CI verification |
 | [soc2-readiness](skills/soc2-readiness/SKILL.md) | Assess SOC 2 readiness and report gaps and missing evidence in chat. Read-only. |

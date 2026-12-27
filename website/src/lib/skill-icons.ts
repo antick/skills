@@ -1,4 +1,4 @@
-import { ArrowUpRight, Database, Code2, ShieldCheck, ScanLine, Scissors, MessageCircle, AlignLeft, RefreshCw, HardDrive, Server, PanelsTopLeft, GitBranch, GitMerge, GitPullRequest, Bug, Globe, FileText, Gauge, Package, List, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Database, Code2, ShieldCheck, ScanLine, Scissors, MessageCircle, AlignLeft, RefreshCw, HardDrive, Server, PanelsTopLeft, GitBranch, GitMerge, GitPullRequest, Bug, Globe, FileText, Gauge, Timer, Package, List, type LucideIcon } from "lucide-react";
 import type { Skill } from "./catalog";
 
 export const skillIcons = {
@@ -49,6 +49,7 @@ export const skillIcons = {
   "use-chrome": Globe,
   "update-skills": RefreshCw,
   "performance-audit": Gauge,
+  "responsiveness-audit": Timer,
   "dependency-audit": ScanLine,
   "dependency-override-cleanup": Scissors,
   antick: List

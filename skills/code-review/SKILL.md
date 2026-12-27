@@ -118,6 +118,9 @@ Check this on every pull request review and re-review, using live data.
    [references/react-component-resilience.md](references/react-component-resilience.md).
    Check changed React web data loading, client imports, server boundaries,
    state, and rendering for [performance regressions](references/react-performance.md).
+   Across UI stacks, trace changed waits from input to usable feedback.
+   Check that pending or failed writes cannot erase later edits, expose
+   another account's state or signal success before required confirmation.
 4. **Check code health.** Apply every category in
    [references/code-health.md](references/code-health.md), including
    unnecessary complexity, to every change.

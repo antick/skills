@@ -51,6 +51,9 @@ to reason about `pull_request`, `pull_request_target`, and `workflow_run`:
   the privileged consumer actually uses across an allowed platform boundary.
   Check `cache-mode` where supported: release jobs need no cache restore, and an
   explicit write mode on a low-trust trigger overrides the read-only default.
+  Inspect implicit setup caches and post-job saves separately from token
+  permissions. Follow reusable workflows. An implicit read default allows a
+  callee to request writes, while an explicit caller limit caps access.
   Download cross-run artifacts by run ID and extract them safely.
 - Account for fork policies, approval gates, and exact event semantics. Do not
   assume all fork jobs receive secrets or that an approval makes code safe.

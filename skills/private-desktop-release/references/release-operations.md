@@ -3,6 +3,20 @@
 Set up once, then reuse. Adapt commands, tags and providers to the app. A desktop
 release must not accidentally trigger unrelated web deployment or public hosting.
 
+## Isolate release jobs
+
+For setup and routine releases, verify that installs, builds, tests and runtime
+smokes run without signing or publication authority. Use fresh runners for
+signing and publishing. Disable caches in both jobs, including implicit setup
+caches and post-job saves. On GitHub Actions set `cache-mode: none` where supported.
+Check reusable workflows too. Keep project installs and build hooks out of
+privileged jobs. If packaging requires integrated signing, isolate that step
+with only signing credentials and keep publication separate.
+
+Verify the trusted build run, commit and digest before signing. Publish only
+the verified private staging bundle. A retry must validate its original proof
+and digest again. Never execute the bundle in the publisher.
+
 ## Hosted workflow contract
 
 Prefer the repository's existing CI conventions. For a new private release lane:

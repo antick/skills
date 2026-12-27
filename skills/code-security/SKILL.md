@@ -43,6 +43,10 @@ and production operations remain subject to the user's explicit scope.
   without authorization. Redact secret values in all output. Public visibility
   does not authorize publishing an undisclosed vulnerability.
 
+For suspected package or publisher compromise, follow the
+[incident guidance](references/npm-supply-chain-hardening.md#suspected-compromise)
+before running tools that might execute affected code.
+
 ## Audit workflow
 
 1. **Inventory and choose relevant checks.** Read

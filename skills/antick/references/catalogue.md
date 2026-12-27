@@ -14,7 +14,7 @@ is listed.
 | `code-refactor` | Refactor shared flows, types, architecture, and performance with regression protection |
 | `code-audit` | Rank repository-wide opportunities to remove complexity |
 | `code-hardening` | Run all 20 codebase hardening checks with evidence and explicit coverage |
-| `performance-audit` | Find queries, jobs, and polling that slow down as data grows |
+| `performance-audit` | Find scaling problems in queries, jobs, polling, and client memory use |
 | `test-suite-hardening` | Fix flaky tests, strengthen coverage, and prove changes with real regressions |
 | `ci-cd-triage` | Diagnose and repair failing builds and pipelines |
 | `accessibility-audit` | Find accessibility barriers and fix them when requested |

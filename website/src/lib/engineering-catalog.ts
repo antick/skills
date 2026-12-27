@@ -179,9 +179,9 @@ export const engineeringDetails = {
   "performance-audit": {
     category: "Fast today, fast at scale",
     heading: "Find what grows.\nFix it before it's slow.",
-    description: "Map which tables grow and how often each path runs, hunt unbounded reads and per-row loops, and prove each finding with query plans on synthetic volume in a disposable database.",
-    prompt: "$performance-audit Find reads, jobs, and polling in this project that will slow down as the data grows, and rank the fixes.",
-    steps: ["Map growing tables and how often each path runs", "Prove candidates with plans on synthetic volume", "Rank fixes by frequency times growth"],
+    description: "Trace unbounded reads, per-row work, and client memory growth. Compare query plans or retained memory across realistic synthetic datasets.",
+    prompt: "$performance-audit Find queries, jobs, polling, and client memory costs that grow with data size and rank the fixes.",
+    steps: ["Map growing datasets and how often each path runs", "Compare query plans or memory profiles at different sizes", "Rank fixes by impact and frequency"],
     mode: "Reports without changing files",
   },
   "dependency-audit": {

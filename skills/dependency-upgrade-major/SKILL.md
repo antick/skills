@@ -100,6 +100,13 @@ For each group, write a short migration plan before installing:
 - official codemods to run, and how their output will be inspected;
 - the checks that will prove the group works, and how to roll it back.
 
+When a JavaScript API changes method ownership or binding, search for
+destructured methods, callback arguments, spread copies and own-key checks.
+For example, `const { read } = item; read()` can lose `this` even if types
+still pass. Call `item.read()` or adapt the callback at the boundary, preserving
+identity where unsubscribe requires it. Spread omits inherited methods.
+Exercise affected consumers at runtime with the upgraded dependency.
+
 ## 5. Upgrade and migrate one group at a time
 
 Update the manifests and the existing lockfile with the project's package

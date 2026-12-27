@@ -35,6 +35,13 @@ finding bar and scope limits as the main skill.
 
 - No query or network request is repeated inside a growing loop without need.
 - Algorithms and repeated lookups remain reasonable for real input sizes.
+- For large collections, trace processed and retained counts separately from
+  visible items. Flag per-item closures, caches or eager children only with
+  evidence of meaningful cost at reachable sizes. Virtualization alone does
+  not bound the underlying collection.
+- When JavaScript methods move or start relying on `this`, check actual
+  detached calls, callbacks, spread copies and own-key consumers. Verify
+  shared methods still keep mutable state isolated across instances.
 - Retries are bounded and safe; timeouts and cancellation are respected.
 - Caches cannot serve data across the wrong user, tenant, version, or lifetime.
 

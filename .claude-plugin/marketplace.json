@@ -35,6 +35,7 @@
         "./skills/app-pentest",
         "./skills/database-audit",
         "./skills/performance-audit",
+        "./skills/responsiveness-audit",
         "./skills/github-actions-security-audit",
         "./skills/github-actions-lock",
         "./skills/dependency-upgrade-minor",

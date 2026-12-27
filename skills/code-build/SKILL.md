@@ -121,6 +121,11 @@ how the project renders.
 For React web changes to data loading, client imports, server boundaries, state,
 or rendering, apply the relevant [React performance checks](references/react-performance.md).
 
+For interactive writes, apply [optimistic interactions](references/optimistic-interactions.md).
+When considering persistent client data, offline use or a sync engine, use
+[local-first architecture](references/local-first-architecture.md) to choose
+the smallest design that meets the recovery requirements.
+
 Before writing UI code for a new screen, dialog, form, panel, or table action,
 name the existing screen whose pattern you are copying. When no existing screen
 fits, write a short layout sketch (entry point, overlays, and the actions shown

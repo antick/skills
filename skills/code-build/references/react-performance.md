@@ -63,3 +63,16 @@ slow. Defer an unopened panel if its state and effects need not exist yet.
 For long lists, consider existing pagination or windowing where search, focus,
 and assistive technology still work. Compare DOM size, layout and paint time,
 scrolling, and first open with representative data.
+
+## 7. Navigation and interaction
+
+Inspect the production request chain to the first usable view. Preload critical
+modules only when late discovery delays that view. For likely next destinations,
+reuse router prefetch on focus or hover, or schedule optional work after the
+current view is usable. Respect data-saving preferences, account scope and
+freshness. Prefetch only safe reads. Compare cold start, first navigation,
+return visits and wasted bytes, including when the user never follows the link.
+
+For searches, reuse complete, authorized local data when it matches server
+semantics. For edits, follow [optimistic interactions](optimistic-interactions.md).
+Compare visible feedback with confirmed completion under delayed responses.

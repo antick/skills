@@ -12,6 +12,10 @@ The order guides investigation. Use the main review rubric for severity.
 | Client fetching | Two panels now fetch the same account separately. Reuse the route result. | Confirm duplicate calls with equivalent inputs, permissions, and freshness. Exclude development-only effect replay and intentional revalidation. |
 | Re-renders | An effect now copies derived rows into state, or a broad subscription updates an expensive view on unrelated edits. Derive rows directly or select the needed field. | Trace the extra update and its cost. Exclude independently edited state. A render count alone does not establish a slowdown. |
 | Rendering | A closed tab now mounts a large table on page load. Consider mounting on first open. | Verify realistic row counts and layout or scripting cost. Check state preservation, keyboard focus, and first-open latency. |
+| Feedback | A reversible edit now waits for a full cache refresh or replaces usable content with a spinner. | Trace the newly blocked action and invalidation scope. Preserve required confirmation and freshness checks. |
+| Reconciliation | A failed save restores a snapshot over a later successful edit. | Trace two overlapping edits and a stale read. Verify operation ordering and recovery after retry. |
+| Navigation | New speculative downloads compete with startup or a local search now waits for remote results. | Check actual request timing and unused bytes. Confirm local coverage, permissions and freshness before recommending reuse. |
+| Motion | A transition delays focus or ignores the next input. | Try acting mid-transition. Separate blocked input from layout or paint cost and check reduced motion. |
 
 Report the trigger, added work, user impact, and smallest safe correction.
 Distinguish what the code proves from measured timings. For example, a trace

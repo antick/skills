@@ -1,0 +1,4 @@
+interface:
+  display_name: "Responsiveness Audit"
+  short_description: "Find delays in everyday user interactions"
+  default_prompt: "Use $responsiveness-audit to trace common workflows, measure when users can act, and rank avoidable waits without changing files."

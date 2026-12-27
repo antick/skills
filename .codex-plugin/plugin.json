@@ -19,7 +19,7 @@
   "interface": {
     "displayName": "Antick Skills",
     "shortDescription": "Simple code and clear communication",
-    "longDescription": "Practical skills for building, reviewing, debugging, and maintaining software. Covers a 20-check codebase hardening audit, application penetration testing, security, GitHub Actions lockfiles, dependencies, testing, releases, documentation, Vercel setup, workstation upkeep, Linux server audits, and clear communication.",
+    "longDescription": "Practical skills for building, reviewing, debugging, and maintaining software. Covers a 20-check codebase hardening audit, application penetration testing, security, GitHub Actions lockfiles, dependencies, testing, releases, documentation, Vercel setup, workstation upkeep, Linux server audits, UI responsiveness, and clear communication.",
     "developerName": "Pankaj",
     "category": "Developer Tools",
     "capabilities": [
@@ -58,6 +58,7 @@
       "Commit messages, PR descriptions, and issues",
       "Dependency audits and override cleanup",
       "Performance audits",
+      "Responsiveness audits",
       "Branch and spec cleanup audits",
       "New skill creation",
       "Main Chrome browser sessions",
@@ -72,6 +73,7 @@
       "Use $skill-review to review my skills and AGENTS.md files for conflicting instructions and unnecessary confirmation gates. Propose edits before changing files.",
       "Assess this project with the soc2-readiness skill and report findings in chat.",
       "Implement this with the code-build skill.",
+      "Use $responsiveness-audit to find avoidable waits in everyday workflows without changing files.",
       "Refactor this code with current official docs and regression tests using the code-refactor skill.",
       "Audit this repository and its GitHub Actions with the code-security skill.",
       "Use $app-pentest to penetration-test the app in this repository, reproduce exploitable vulnerabilities, and report evidence, fixes, and coverage.",

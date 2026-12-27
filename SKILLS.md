@@ -1,6 +1,6 @@
 # Antick Skills
 
-50 skills. Canonical behavior lives in `skills/<name>/SKILL.md`.
+51 skills. Canonical behavior lives in `skills/<name>/SKILL.md`.
 
 | Skill | What it does |
 | --- | --- |
@@ -27,6 +27,7 @@
 | `app-pentest` | Penetration-test the current app and reproduce exploitable vulnerabilities |
 | `database-audit` | Audit database schemas, queries, migrations, and access with evidence |
 | `performance-audit` | Find scaling problems in queries, jobs, polling, and client memory use |
+| `responsiveness-audit` | Find avoidable waits in startup, navigation and everyday interactions |
 | `github-actions-security-audit` | Audit GitHub Actions and CI security across every repo of an account |
 | `github-actions-lock` | Set up and maintain GitHub Actions lockfiles with CI verification |
 | `dependency-upgrade-minor` | Apply safe patch and minor updates and verify behavior |
@@ -86,6 +87,7 @@ the combinations below describe complementary workflows, not required dependenci
 | Dependency freshness and advisories | [dependency-audit](skills/dependency-audit/SKILL.md) |
 | Stale overrides, patches, and audit waivers | [dependency-override-cleanup](skills/dependency-override-cleanup/SKILL.md) |
 | Growth and scalability audit | [performance-audit](skills/performance-audit/SKILL.md) |
+| Interaction and workflow responsiveness audit | [responsiveness-audit](skills/responsiveness-audit/SKILL.md) |
 | Schema migration safety review | [database-audit](skills/database-audit/SKILL.md), including schema and migration checks |
 | Routing/navigation refactor | [code-refactor: routing-refactor](skills/code-refactor/references/routing-refactor.md) |
 | Performance optimization pass | [code-refactor: performance-optimization](skills/code-refactor/references/performance-optimization.md) |

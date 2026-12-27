@@ -53,6 +53,13 @@ layout follows this priority rather than starting with a row of metric cards.
 - Give imagery, decoration, and motion a clear purpose: explain the product,
   establish its identity, direct attention, or communicate interaction. Respect
   reduced motion and keep controls usable without animation.
+- Give frequent actions immediate feedback. Let the next input interrupt
+  motion and avoid hover delays that slow repeated work. Prefer transform
+  and opacity when they fit the effect. Profile layout and paint on realistic
+  screens. Check that focus and hit targets work during transitions.
+- Walk repeated tasks by keyboard and pointer. Preserve selection and focus,
+  reuse existing commands and expose shortcuts where useful. Avoid conflicts
+  with text entry, assistive technology and platform shortcuts.
 - Use realistic content and available assets. Preserve factual copy and label
   illustrative data honestly; invented claims cannot supply missing credibility.
 - Complete the relevant loading, empty, error, disabled, and success states using

@@ -62,10 +62,17 @@ verify package contents and publisher access.
 
 ## Publishing, when in scope
 
-Build, test and pack without publishing authority. Use a fresh publisher with
-caching disabled, including automatic setup caches. Verify the trusted build
-run, commit, digest and contents of each tarball before publishing those exact
-bytes. Keep dependency installs, project hooks and repacking out of this job.
+Build, test and pack without publishing authority.
+Default to cache-free builds in every job that produces release artifacts or
+their inputs. Check implicit setup caches, post-job saves and reusable workflows.
+Allow a build cache only if all writers are trusted, its scope excludes untrusted
+writes and restored contents are verified against an independent trusted source
+before use. A digest computed after the build cannot detect poisoned inputs.
+
+Use a fresh publisher with caching disabled, including automatic setup caches.
+Verify the trusted build run, commit, digest and contents of each tarball
+before publishing those exact bytes. Keep dependency installs, project hooks
+and repacking out of this job.
 Treat every step with OIDC access as privileged.
 
 Check supported trusted-publishing prerequisites, repository/workflow/environment

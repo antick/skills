@@ -76,7 +76,8 @@ sleeps. Exercise the relevant cases at the layer that owns the behavior.
 - Queue distinct inputs, then fail the first. Verify which work continues or
   is cancelled, what the user sees, and whether a newer draft survives.
 - In an isolated integration test, commit the write, drop the response and
-  retry the same intent. Verify the original result and one durable effect.
+  retry the same intent. For APIs with idempotency keys, reuse the original
+  key and payload. Verify the original result and one durable effect.
   A disabled button or a mock call count alone cannot prove this.
 
 ## Reproduce before changing

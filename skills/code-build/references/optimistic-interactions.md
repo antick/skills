@@ -30,6 +30,12 @@ use `isPending` for queue feedback and read submitted fields from the action's
 validation failures as state when later actions should proceed. An unexpected
 throw reaches an error boundary and cancels queued actions.
 
+React [resets uncontrolled fields](https://react.dev/reference/react-dom/components/form)
+when a form action resolves, even if it returns validation errors. Keep editable
+drafts in controlled fields, or return only safe submitted values as defaults
+when editing is blocked during submission. Never echo passwords or tokens in
+action state. Verify that a late validation result leaves newer edits intact.
+
 ## Reconcile overlapping work
 
 Scope updates to the account, entity and affected views. Track pending changes

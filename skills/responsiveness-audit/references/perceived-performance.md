@@ -11,6 +11,14 @@ With mocked responses, delay one edit, make a second and reject the first.
 Check that the second survives, failure is visible and retry cannot duplicate
 work. Also check stale reads after success and loss of connectivity.
 
+## Submissions
+
+With side effects mocked, delay confirmation and try submitting again by
+pointer and keyboard. Measure time to visible feedback separately from time
+to completion. Check for a brief return to idle while work remains, ignored
+intentional repeats, or duplicate requests for one submission. On rejection,
+verify that the user can correct and retry without retyping unrelated fields.
+
 ## Motion
 
 Try the next action during the transition. Check focus, hit targets and lost

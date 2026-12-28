@@ -12,6 +12,30 @@ cache primitives. Keep server authorization and validation authoritative.
 - Keep unrelated controls usable. Preserve input, selection and focus through
   background refreshes. Announce failures accessibly and offer recovery.
 
+## Repeated submissions
+
+Decide what a repeat means. Block accidental resubmission of one order, count
+each intentional increment, and combine or supersede edits only when earlier
+values can be discarded. A queue preserves order but can still submit twice.
+Enforce one effect per intended order on the server even across tabs and retries.
+
+Derive pending feedback from the operation through settlement. Capture submitted
+values at dispatch so a delayed action uses the right input. Preserve correctable
+input on failure and define when to clear fields and result messages. A late
+completion must not erase a newer draft or repopulate a reset form.
+
+With React 19 [useActionState](https://react.dev/reference/react/useActionState),
+use `isPending` for queue feedback and read submitted fields from the action's
+`FormData`. Calls to the same dispatcher run sequentially. Return expected
+validation failures as state when later actions should proceed. An unexpected
+throw reaches an error boundary and cancels queued actions.
+
+React [resets uncontrolled fields](https://react.dev/reference/react-dom/components/form)
+when a form action resolves, even if it returns validation errors. Keep editable
+drafts in controlled fields, or return only safe submitted values as defaults
+when editing is blocked during submission. Never echo passwords or tokens in
+action state. Verify that a late validation result leaves newer edits intact.
+
 ## Reconcile overlapping work
 
 Scope updates to the account, entity and affected views. Track pending changes

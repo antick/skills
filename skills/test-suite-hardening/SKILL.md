@@ -66,6 +66,20 @@ fail, skipped tests, blanket snapshots, swallowed promise rejections, mocks that
 replace the behavior under test, and tests omitted from the real CI command.
 Missing coverage is a risk hypothesis until tied to a specific behavior.
 
+## Repeated submissions and recovery
+
+For affected flows, control completion with deferred responses instead of
+sleeps. Exercise the relevant cases at the layer that owns the behavior.
+
+- Hold the first submission open and submit again. Assert pending feedback
+  and the intended outcome, such as one order or two deliberate increments.
+- Queue distinct inputs, then fail the first. Verify which work continues or
+  is cancelled, what the user sees, and whether a newer draft survives.
+- In an isolated integration test, commit the write, drop the response and
+  retry the same intent. For APIs with idempotency keys, reuse the original
+  key and payload. Verify the original result and one durable effect.
+  A disabled button or a mock call count alone cannot prove this.
+
 ## Reproduce before changing
 
 For flakes, preserve the failing seed, order, worker count, timezone, runtime, and

@@ -96,6 +96,20 @@ exit status and returned data: an outdated or audit command may exit nonzero for
 findings, while authentication, registry, or parse failures are coverage gaps.
 Unavailable tools or network access do not make dependencies current.
 
+## Suspected npm compromise
+
+For a reported malicious release, check the maintainer advisory for exact
+package and version pairs, including versions removed from the registry.
+Trace optional and transitive dependencies through historical lockfiles and
+available CI install logs for the affected period. Include later installs from
+mirrors or caches. A clean current lockfile cannot rule out earlier exposure.
+
+Report separately what was resolved, installed, and known to have executed on
+each host or runner. Identify missing evidence and relevant script policies.
+For possible exposure, flag the incident before recommending upgrades and
+follow `code-security` incident guidance where available. Keep the audit
+read-only and never reinstall a suspect version to reproduce the incident.
+
 ## Output
 
 Lead with the most useful findings in plain language, then the audit date,

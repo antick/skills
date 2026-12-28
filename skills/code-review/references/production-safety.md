@@ -35,6 +35,13 @@ scanner is not by itself a defect. Keep verification gaps separate from findings
 
 ## API mutations and concurrency
 
+- Trace rapid clicks, keyboard submission and retry after a lost response.
+  Check whether a disabled button or sequential queue is the only protection
+  against duplicate effects. Preserve legitimate repeated actions.
+- Follow each payload from submission to completion. Look for stale captured
+  values, pending flags cleared while work remains, and resets that discard
+  newer edits. Check whether returning an error lets unsafe queued work proceed
+  or throwing a recoverable error drops valid work.
 - Trace duplicate and simultaneous invitations, quota updates, subscription
   changes, and other sensitive mutations through database constraints and atomic
   operations. A read followed by a write may race even when each request is valid.

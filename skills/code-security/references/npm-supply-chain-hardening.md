@@ -24,9 +24,18 @@ logs, run IDs, cache metadata, package digests and registry timestamps before
 cleanup. Obtain authorization for containment or account changes.
 
 Trace all releases sharing the runner, cache or publisher, including monorepo
-siblings. Compare registry contents with trusted builds without running suspect
-code. Record affected versions, the window from publication to removal, and
-downstream installs or deployments. Separate confirmed exposure from unknowns.
+siblings. Reconcile registry publication times, versions and digests against
+approved release artifacts and individual CI run attempts. Include reruns and
+failed jobs even when the publish step was skipped, as happened in the
+[TanStack incident](https://tanstack.com/blog/npm-supply-chain-compromise-postmortem).
+Use retained event SHAs and logs when a PR has since changed or disappeared.
+Timing alone cannot attribute a publication to a run.
+
+Compare published tarballs with trusted builds without executing package code.
+Inspect the packed manifest for unexpected optional dependencies, Git sources
+and lifecycle hooks, and check for added files. Record the publication-to-removal
+window and trace downstream installs or deployments, including later reuse
+from caches or mirrors. Separate confirmed exposure from unknowns.
 
 Identify exposed credentials by name. Check incident advisories for destructive
 behavior triggered by revocation and coordinate prompt rotation from a clean
